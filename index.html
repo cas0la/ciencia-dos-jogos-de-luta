@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A ciência dos jogos de luta</title>
+<meta name="description" content="Apresentação em tela cheia sobre jogos de luta, feita para uma noite de slides entre amigos. Navega com as setas do teclado ou com o clique do mouse.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400..700&family=Rubik:wght@400..700&family=Space+Mono:wght@400;700&family=VT323&display=swap">
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+#viewport { position: fixed; inset: 0; background: #000; cursor: pointer; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center center; }
+#stage > section { position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px; overflow: hidden; }
+:where(#stage) :is(p, h1, h2, h3, ul, ol) { margin: 0; }
+#deck { display: none; }
+#stage aside { display: none; }
+#stage img:not([src]) { visibility: hidden; }
+#stage video { display: block; }
+.fragment { opacity: 0; transition: opacity 0.3s; }
+.fragment.visible { opacity: 1; }
+#hint { position: fixed; right: 20px; bottom: 16px; font: 14px/1.4 'Space Mono', 'Courier New', monospace; color: #6E7A72; letter-spacing: 1px; transition: opacity 0.6s; pointer-events: none; }
+#hint.off { opacity: 0; }
+#bar { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: calc(env(safe-area-inset-top, 0px) + 12px) max(20px, env(safe-area-inset-right, 0px)) 12px max(20px, env(safe-area-inset-left, 0px)); background: linear-gradient(180deg, rgba(4,8,6,0.92), rgba(4,8,6,0)); transition: opacity 0.35s; z-index: 20; }
+#bar.idle { opacity: 0; pointer-events: none; }
+#bar [hidden] { display: none !important; }
+#bar .grp { margin-left: auto; }
+.ctl { font: 22px/1 'VT323', 'Courier New', monospace; letter-spacing: 3px; color: #6CF59A; background: rgba(4,8,6,0.85); border: 2px solid #2E7A4C; padding: 8px 16px; cursor: pointer; text-transform: uppercase; }
+.ctl:hover, .ctl:focus-visible { border-color: #6CF59A; color: #DDF5E4; outline: none; }
+.ctl[aria-pressed="false"] { color: #E5313B; border-color: #7A2E33; }
+.grp { display: flex; gap: 10px; }
+#side { position: fixed; left: 0; top: 0; bottom: 0; width: min(340px, 86vw); background: #040806; border-right: 2px solid #2E7A4C; transform: translateX(-102%); transition: transform 0.28s ease; z-index: 30; display: flex; flex-direction: column; }
+#side.open { transform: translateX(0); }
+#side header { display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 12px max(16px, env(safe-area-inset-left, 0px)); font: 22px/1 'VT323', 'Courier New', monospace; letter-spacing: 3px; color: #6CF59A; }
+#list { list-style: none; margin: 0; padding: 0 12px 24px max(12px, env(safe-area-inset-left, 0px)); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+#list { scrollbar-width: thin; scrollbar-color: #2E7A4C transparent; }
+#list::-webkit-scrollbar { width: 6px; }
+#list::-webkit-scrollbar-track { background: transparent; }
+#list::-webkit-scrollbar-thumb { background: #2E7A4C; border-radius: 0; }
+#list::-webkit-scrollbar-thumb:hover { background: #6CF59A; }
+#list button { display: flex; gap: 12px; align-items: center; width: 100%; padding: 6px; background: transparent; border: 2px solid transparent; cursor: pointer; text-align: left; color: #C9E6D2; font: 15px/1.3 'Rubik', Arial, sans-serif; }
+#list button:hover, #list button:focus-visible { border-color: #2E7A4C; outline: none; }
+#list button[aria-current="true"] { border-color: #6CF59A; }
+#list .num { font: 20px/1 'VT323', 'Courier New', monospace; color: #F2B33D; min-width: 26px; }
+.thumb { position: relative; width: 144px; height: 81px; flex: none; overflow: hidden; background: #000; }
+.thumb > section { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(0.075); transform-origin: 0 0; overflow: hidden; pointer-events: none; }
+.thumb aside { display: none; }
+.thumb p, .thumb h1, .thumb h2, .thumb h3 { margin: 0; }
+.thumb img:not([src]) { visibility: hidden; }
+.thumb *, .thumb > section { animation: none !important; transition: none !important; }
+#viewport.idle { cursor: none; }
+
+:root {
+  --paper: #F4F1EA;
+  --void: #000000;
+  --osd: #3CFF6B;
+  --blood: #E03A4E;
+}
+
+body { font-family: 'Rubik', Arial, sans-serif; color: var(--paper); }
+section { padding: 128px; box-sizing: border-box; }
+
+/* ---------- Capa falsa: white print ---------- */
+.wp { background: #F5F5F0; color: #1C1C1C; }
+.wp .bg { position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px; }
+.mono { font-family: 'Space Mono', 'Courier New', monospace; }
+.wp .head { position: absolute; left: 128px; top: 136px; width: 1160px; display: flex; flex-direction: column; gap: 16px; }
+.wp .kick { font-family: 'Space Mono', 'Courier New', monospace; font-size: 28px; letter-spacing: 4px; color: #55554F; text-transform: uppercase; }
+.wp h1 { font-family: 'Oswald', Arial, sans-serif; font-size: 124px; font-weight: 700; line-height: 1; text-transform: uppercase; color: #1C1C1C; }
+.stamp { position: absolute; left: 1352px; top: 128px; width: 440px; border: 3px solid #1C1C1C; background: #F5F5F0; display: flex; flex-direction: column; }
+.stamp p { font-family: 'Space Mono', 'Courier New', monospace; font-size: 24px; color: #1C1C1C; padding: 8px 16px; border-top: 1px solid #1C1C1C; }
+.stamp p.first { border-top: none; font-weight: 700; font-size: 26px; }
+.note { position: absolute; font-family: 'Space Mono', 'Courier New', monospace; font-size: 28px; color: #1C1C1C; }
+.note.c { text-align: center; }
+.note b { font-weight: 700; }
+.ph { position: absolute; font-family: 'Space Mono', 'Courier New', monospace; font-size: 28px; color: #8A8A85; text-align: center; }
+.sprite { position: absolute; width: 340px; height: 400px; object-fit: contain; animation: cyc 16s linear infinite both; }
+.sprite.v2 { animation-delay: 4s; }
+.sprite.v3 { animation-delay: 8s; }
+.sprite.v4 { animation-delay: 12s; }
+@keyframes cyc { 0% { opacity: 0; } 3% { opacity: 1; } 25% { opacity: 1; } 28% { opacity: 0; } 100% { opacity: 0; } }
+.frames { position: absolute; left: 830px; top: 836px; width: 360px; height: 52px; display: flex; border: 3px solid #1C1C1C; box-sizing: border-box; }
+.frames .su { flex: 3; background: #C9C9C2; }
+.frames .ac { flex: 1; background: #1C1C1C; }
+.frames .re { flex: 4; background: #F5F5F0; border-left: 3px solid #1C1C1C; }
+.wp .head, .stamp { animation: rise 0.6s both; }
+.stamp { animation-delay: 0.2s; }
+
+/* ---------- Tela preta / HIDEO ---------- */
+.void { background: #000000; }
+.osd { position: absolute; top: 64px; right: 112px; width: 360px; text-align: right; font-family: 'VT323', 'Courier New', monospace; font-size: 104px; color: var(--osd); text-shadow: 0 0 12px rgba(60,255,107,0.6); }
+.void .osd { animation: osdIn 0.3s 1.5s both; }
+@keyframes osdIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Estática de TV ---------- */
+.static { background: #5A5A5A; }
+.snow { position: absolute; left: -120px; top: -120px; width: 2160px; height: 1320px; }
+.snow.s1 { animation: snowA 0.7s linear infinite alternate; }
+.snow.s2 { opacity: 0.55; animation: snowB 0.9s linear infinite alternate; }
+@keyframes snowA { from { transform: translate(-50px, -30px); } to { transform: translate(40px, 50px); } }
+@keyframes snowB { from { transform: translate(60px, 20px); } to { transform: translate(-40px, -60px); } }
+.roll { position: absolute; left: 0px; top: 0px; width: 1920px; height: 260px; background: linear-gradient(180deg, rgba(10,10,10,0) 0%, rgba(10,10,10,0.55) 50%, rgba(10,10,10,0) 100%); animation: roll 2.6s linear infinite; }
+@keyframes roll { from { transform: translate(0px, -300px); } to { transform: translate(0px, 1100px); } }
+.scan { position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px; background: repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0px, rgba(0,0,0,0.35) 2px, rgba(0,0,0,0) 2px, rgba(0,0,0,0) 6px); }
+.static .osd { animation: none; }
+.chan { position: absolute; left: 112px; top: 64px; width: 600px; font-family: 'VT323', 'Courier New', monospace; font-size: 104px; color: var(--osd); text-shadow: 0 0 12px rgba(60,255,107,0.6); }
+
+/* ---------- Mantis ---------- */
+.mantis { background: #000000; }
+.clip { position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px; object-fit: cover; }
+.scrim { position: absolute; left: 0px; top: 700px; width: 1920px; height: 380px; background: linear-gradient(180deg, rgba(5,5,5,0) 0%, rgba(5,5,5,0.85) 100%); }
+.rec { position: absolute; left: 96px; top: 64px; width: 900px; font-family: 'VT323', 'Courier New', monospace; font-size: 44px; color: var(--blood); letter-spacing: 3px; }
+.mantis .osd { animation: none; }
+.line { position: absolute; left: 210px; bottom: 128px; width: 1500px; text-align: center; font-size: 48px; line-height: 1.3; color: #FFFFFF; text-shadow: 0 3px 8px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,1); }
+.line b { color: var(--blood); font-weight: 700; }
+.line.fragment { opacity: 0; transition: opacity 0.25s; }
+.line.fragment.visible { opacity: 0; }
+.line.fragment.current-fragment { opacity: 1; }
+.line.first.fragment { opacity: 1; }
+.line.first.fragment.visible, .line.first.fragment.current-fragment { opacity: 0; }
+
+/* ---------- Mundo MGS1 (codec, PS1) ---------- */
+:root { --cg: #6CF59A; --cg-dim: #2E7A4C; --cg-deep: #0C2416; --cbg: #040806; --amber: #F2B33D; --alert: #E5313B; --cpaper: #DDF5E4; }
+.codec { background: radial-gradient(circle, #0B1A10 0%, #040806 100%); color: var(--cpaper); }
+.codec .scan { background: repeating-linear-gradient(0deg, rgba(0,0,0,0.4) 0px, rgba(0,0,0,0.4) 2px, rgba(0,0,0,0) 2px, rgba(0,0,0,0) 5px); }
+.clabel { font-family: 'VT323', 'Courier New', monospace; font-size: 40px; letter-spacing: 6px; color: var(--cg); }
+
+/* takeover */
+.codec .stack { display: flex; flex-direction: column; gap: 4px; }
+.codec .tl { font-family: 'VT323', 'Courier New', monospace; font-size: 56px; line-height: 1.45; color: var(--cg); animation: typeIn 0.3s both; animation-delay: calc(var(--i) * 700ms); }
+.codec .tl .ok { color: var(--alert); }
+.codec .tl .go { color: var(--amber); }
+@keyframes typeIn { from { opacity: 0; } to { opacity: 1; } }
+.life { margin-top: 56px; display: flex; align-items: center; gap: 28px; animation: typeIn 0.3s both; animation-delay: 2.8s; }
+.life .lbl { font-family: 'Oswald', Arial, sans-serif; font-size: 44px; font-weight: 700; letter-spacing: 4px; color: var(--cpaper); width: 220px; }
+.track { position: relative; width: 1100px; height: 44px; border: 4px solid var(--cg); background: var(--cg-deep); overflow: hidden; }
+.track .pfill { position: absolute; left: 0px; top: 0px; width: 1100px; height: 44px; background: repeating-linear-gradient(90deg, #6CF59A 0px, #6CF59A 40px, #2E7A4C 40px, #2E7A4C 44px); animation: load 3.4s ease-out both; animation-delay: 3s; }
+@keyframes load { 0% { transform: translateX(-1100px); } 55% { transform: translateX(-60px); } 85% { transform: translateX(-14px); } 100% { transform: translateX(0px); } }
+.codec .big { margin-top: 56px; font-family: 'Oswald', Arial, sans-serif; font-size: 112px; line-height: 1.05; font-weight: 700; letter-spacing: 2px; color: var(--cpaper); text-transform: uppercase; animation: typeIn 0.6s both; animation-delay: 6.4s; }
+.codec .big .bang { color: var(--alert); }
+
+/* kojima: tela de codec */
+.portrait { position: absolute; top: 128px; width: 380px; height: 460px; border: 4px solid var(--cg); background: var(--cg-deep); box-sizing: border-box; }
+.portrait-ph { position: absolute; top: 330px; width: 380px; text-align: center; font-family: 'VT323', 'Courier New', monospace; font-size: 36px; color: var(--cg-dim); }
+.portrait-img { position: absolute; top: 132px; width: 372px; height: 452px; object-fit: cover; }
+.ptag { position: absolute; top: 600px; width: 380px; text-align: center; font-family: 'VT323', 'Courier New', monospace; font-size: 36px; letter-spacing: 4px; color: var(--cg); }
+.tuner { position: absolute; left: 560px; top: 128px; width: 800px; height: 460px; }
+.freq { position: absolute; left: 560px; top: 250px; width: 800px; text-align: center; font-family: 'VT323', 'Courier New', monospace; font-size: 200px; line-height: 1; color: var(--cg); text-shadow: 0 0 18px rgba(108,245,154,0.55); }
+.flabel { position: absolute; left: 560px; top: 150px; width: 800px; text-align: center; }
+.fkeys { position: absolute; left: 560px; top: 604px; width: 800px; display: flex; justify-content: space-between; }
+.fkeys p { font-family: 'VT323', 'Courier New', monospace; font-size: 36px; letter-spacing: 4px; color: var(--cg); border: 3px solid var(--cg-dim); padding: 2px 20px; }
+.ktitle { position: absolute; left: 128px; top: 690px; width: 1664px; display: flex; flex-direction: column; gap: 12px; }
+.ktitle h1 { font-family: 'Oswald', Arial, sans-serif; font-size: 112px; font-weight: 700; line-height: 1; color: var(--cpaper); text-transform: uppercase; }
+.ktitle h1 .nick { color: var(--cg); }
+.ktitle h2 { font-family: 'Oswald', Arial, sans-serif; font-size: 52px; font-weight: 400; line-height: 1.15; color: #A9CDB5; }
+.ktitle, .freq, .portrait, .fkeys { animation: rise 0.6s both; }
+.freq { animation-delay: 0.15s; }
+.ktitle { animation-delay: 0.45s; }
+@keyframes rise { from { opacity: 0; transform: translate(0px, 24px); } to { opacity: 1; transform: translate(0px, 0px); } }
+.fkeys p.mid { border: none; color: var(--cg); }
+
+/* ---------- Seção Kojima: componentes MGS1 ---------- */
+.mhud { position: absolute; left: 128px; top: 52px; width: 620px; display: flex; align-items: center; gap: 20px; }
+.mhud .lbl { font-family: 'Oswald', Arial, sans-serif; font-size: 30px; font-weight: 700; letter-spacing: 4px; color: var(--cpaper); width: 90px; }
+.mhud .bar { flex: 1; height: 26px; border: 3px solid var(--cg); background: var(--cg-deep); }
+.mhud .fill { height: 26px; background: repeating-linear-gradient(90deg, #6CF59A 0px, #6CF59A 22px, #2E7A4C 22px, #2E7A4C 25px); }
+.mfreq { position: absolute; right: 128px; top: 50px; width: 900px; text-align: right; font-family: 'VT323', 'Courier New', monospace; font-size: 40px; letter-spacing: 4px; color: var(--cg); }
+.mt { font-family: 'Oswald', Arial, sans-serif; font-size: 88px; font-weight: 700; line-height: 1.05; text-transform: uppercase; color: var(--cpaper); }
+.mt .g { color: var(--cg); }
+.mt .r { color: var(--alert); }
+.lead { font-size: 36px; line-height: 1.4; color: #A9CDB5; }
+.lead b { color: var(--cpaper); font-weight: 600; }
+.col { display: flex; flex-direction: column; gap: 40px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+.items { display: grid; gap: 32px; }
+.items.c2 { grid-template-columns: 1fr 1fr; }
+.items.c3 { grid-template-columns: 1fr 1fr 1fr; }
+.items.c4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.item { border: 3px solid var(--cg); background: rgba(12,36,22,0.7); padding: 28px 32px; display: flex; flex-direction: column; gap: 12px; }
+.item h3 { font-family: 'VT323', 'Courier New', monospace; font-size: 48px; font-weight: 400; letter-spacing: 3px; line-height: 1; color: var(--amber); text-transform: uppercase; }
+.item p { font-size: 30px; line-height: 1.35; color: #C9E6D2; }
+.item .num { font-family: 'VT323', 'Courier New', monospace; font-size: 72px; line-height: 1; color: var(--cg); }
+.quote { font-family: 'Oswald', Arial, sans-serif; font-size: 56px; font-weight: 400; line-height: 1.2; color: var(--cpaper); }
+.quote .who { font-family: 'VT323', 'Courier New', monospace; font-size: 40px; color: var(--cg); }
+.kbody { display: flex; flex-direction: column; justify-content: center; height: 824px; gap: 56px; }
+.kbody.top { justify-content: flex-start; padding-top: 24px; }
+.stmt { font-family: 'Oswald', Arial, sans-serif; font-size: 112px; font-weight: 700; line-height: 1.05; text-transform: uppercase; color: var(--cpaper); width: 1500px; }
+.stmt .g { color: var(--cg); }
+.bigfreq { font-family: 'VT323', 'Courier New', monospace; font-size: 280px; line-height: 0.9; color: var(--cg); text-shadow: 0 0 22px rgba(108,245,154,0.5); }
+.radar { position: absolute; right: 128px; top: 300px; width: 480px; height: 480px; }
+.bang { font-family: 'Oswald', Arial, sans-serif; font-size: 400px; font-weight: 700; line-height: 0.9; color: var(--alert); text-shadow: 0 0 40px rgba(229,49,59,0.45); animation: pop 0.5s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+.alertrow { display: flex; align-items: center; gap: 72px; height: 824px; }
+.quiz { display: flex; flex-direction: column; gap: 22px; }
+.qrow { display: flex; align-items: center; gap: 40px; border-bottom: 2px solid var(--cg-dim); padding-bottom: 20px; }
+.qrow .qt { flex: 1; font-size: 34px; line-height: 1.3; color: var(--cpaper); }
+.qrow .qa { width: 260px; text-align: center; font-family: 'VT323', 'Courier New', monospace; font-size: 52px; letter-spacing: 3px; padding: 4px 0; border: 3px solid var(--cg); color: var(--cg); }
+.qrow .qa.lie { border-color: var(--alert); color: var(--alert); }
+.qa.fragment { opacity: 0; transform: scale(0.8); transition: opacity 0.25s, transform 0.25s; }
+.qa.fragment.visible { opacity: 1; transform: scale(1); }
+.tline { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 32px; }
+.tnode { display: flex; flex-direction: column; gap: 14px; border-top: 6px solid var(--cg); padding-top: 24px; }
+.tnode.bad { border-top-color: var(--alert); }
+.tnode .yr { font-family: 'VT323', 'Courier New', monospace; font-size: 64px; line-height: 1; color: var(--amber); }
+.tnode h3 { font-family: 'Oswald', Arial, sans-serif; font-size: 40px; font-weight: 700; line-height: 1.1; color: var(--cpaper); text-transform: uppercase; }
+.tnode p { font-size: 28px; line-height: 1.35; color: #A9CDB5; }
+.cont { font-family: 'Oswald', Arial, sans-serif; font-size: 220px; font-weight: 700; line-height: 1; color: var(--cg); text-shadow: 0 0 30px rgba(108,245,154,0.45); }
+.opts { display: flex; gap: 96px; }
+.opts p { font-family: 'VT323', 'Courier New', monospace; font-size: 72px; letter-spacing: 6px; color: var(--cpaper); }
+.opts p.sel { color: var(--amber); }
+.small { font-size: 32px; color: #A9CDB5; }
+.kin > * { animation: rise 0.6s both; animation-delay: calc(var(--i, 0) * 140ms); }
+
+/* ---------- Roteiro novo ---------- */
+.subline { position: absolute; left: 210px; bottom: 128px; width: 1500px; text-align: center; font-size: 48px; line-height: 1.3; color: #FFFFFF; text-shadow: 0 3px 8px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,1); animation: typeIn 0.4s 1.2s both; }
+.subline b { color: var(--blood); font-weight: 700; }
+.dlg { position: absolute; left: 128px; top: 690px; width: 1664px; height: 210px; border: 3px solid var(--cg); background: #08160E; box-sizing: border-box; animation: rise 0.6s 0.5s both; }
+.cline { position: absolute; left: 40px; top: 26px; width: 1580px; font-size: 40px; line-height: 1.35; color: var(--cpaper); }
+.cline b { font-family: 'VT323', 'Courier New', monospace; font-weight: 400; font-size: 44px; letter-spacing: 3px; color: var(--amber); }
+.cline.fragment { opacity: 0; transition: opacity 0.2s; }
+.cline.fragment.visible { opacity: 0; }
+.cline.fragment.current-fragment { opacity: 1; }
+.ttl { font-family: 'Oswald', Arial, sans-serif; font-size: 144px; font-weight: 700; line-height: 1; text-transform: uppercase; color: var(--cpaper); }
+.ttl .g { color: var(--cg); }
+.ttl2 { font-family: 'Oswald', Arial, sans-serif; font-size: 64px; font-weight: 400; line-height: 1.1; color: #A9CDB5; }
+.by { font-family: 'VT323', 'Courier New', monospace; font-size: 56px; letter-spacing: 4px; color: var(--amber); }
+.tline.c5 { grid-template-columns: 1fr 1fr 1fr 1fr 1fr; }
+.qbig { font-family: 'Oswald', Arial, sans-serif; font-size: 80px; font-weight: 400; line-height: 1.15; color: var(--cpaper); width: 1500px; }
+.src { font-size: 24px; color: #7FA78C; }
+.stmt .r { color: var(--alert); }
+.org { position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px; animation: typeIn 0.6s 0.3s both; }
+.node { position: absolute; width: 260px; border: 3px solid var(--cg); background: #0A1C12; padding: 12px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; animation: rise 0.6s 0.2s both; }
+.node h3 { font-family: 'VT323', 'Courier New', monospace; font-size: 36px; font-weight: 400; line-height: 1; letter-spacing: 2px; color: var(--amber); text-transform: uppercase; }
+.node p { font-size: 24px; line-height: 1.2; color: #C9E6D2; }
+.node.core { border-color: var(--amber); }
+.node.kub { width: 464px; border-color: #A9CDB5; }
+.node.kub h3 { color: var(--cpaper); }
+.olabel { position: absolute; font-family: 'VT323', 'Courier New', monospace; font-size: 36px; letter-spacing: 4px; color: var(--cg); }
+
+/* Mantis dublado: legendas no tempo da fala (o vídeo começa com o slide) */
+.cap { opacity: 0; }
+.cap.c4 { opacity: 1; }
+@keyframes capw { 0% { opacity: 0; } 3% { opacity: 1; } 97% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes caph { from { opacity: 0; } to { opacity: 1; } }
+.cap.c1 { animation: capw 6s linear 0.3s both; }
+.cap.c2 { animation: capw 6s linear 6.3s both; }
+.cap.c3 { animation: capw 6s linear 12.3s both; }
+.cap.c4 { animation: caph 0.3s linear 18.3s both; }
+
+/* LOADING bloco a bloco */
+.track.blocks { display: flex; gap: 4px; padding: 4px; box-sizing: border-box; background: var(--cg-deep); }
+.blk { display: block; flex: 1; height: 28px; background: #6CF59A; opacity: 0; animation: typeIn 0.08s linear var(--d) both; }
+/* codec: miniaturas genéricas e quem fala */
+.pbust { position: absolute; top: 132px; width: 372px; height: 452px; opacity: 0.55; transition: opacity 0.2s; }
+.bust { position: absolute; left: 0px; top: 0px; width: 372px; height: 452px; }
+.bust .mouth { opacity: 0.25; }
+.portrait { transition: border-color 0.2s, box-shadow 0.2s; }
+section[data-talk="l"] .pbust.pl, section[data-talk="r"] .pbust.pr { opacity: 1; }
+section[data-talk="l"] .portrait.pl, section[data-talk="r"] .portrait.pr { border-color: #DDF5E4; box-shadow: 0 0 28px rgba(108,245,154,0.55); }
+section[data-talk="l"][data-typing] .pl .mouth, section[data-talk="r"][data-typing] .pr .mouth { animation: talk 0.36s steps(2) infinite alternate; }
+@keyframes talk { from { opacity: 0.25; } to { opacity: 1; } }
+.cline .tcur { display: inline-block; width: 18px; height: 34px; background: var(--cg); margin-left: 4px; vertical-align: -4px; }
+.cline .tcur { animation: blink 1s steps(2) infinite; }
+@keyframes blink { from { opacity: 1; } to { opacity: 0; } }
+
+/* tela preta que corta para a estática (slides 2 e 3 unidos) */
+.stw { position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px; background: #5A5A5A; overflow: hidden; animation: cut 0.02s linear 3s both; }
+.stw .osd { animation: none; }
+@keyframes cut { from { opacity: 0; } to { opacity: 1; } }
+.noise { position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px; image-rendering: pixelated; }
+
+/* codec: retratos reais, quem fala acende */
+.portrait-img.pl, .portrait-img.pr { opacity: 0.55; transition: opacity 0.2s; }
+section[data-talk="l"] .portrait-img.pl, section[data-talk="r"] .portrait-img.pr { opacity: 1; }
+section[data-talk="l"][data-typing] .portrait-img.pl, section[data-talk="r"][data-typing] .portrait-img.pr { animation: tflick 0.4s steps(2) infinite alternate; }
+@keyframes tflick { from { filter: brightness(1); } to { filter: brightness(1.18); } }
+
+/* caixa do CD: verso da caixa com destaque */
+.boxart { position: absolute; object-fit: contain; border: 3px solid var(--cg-dim); animation: rise 0.6s 0.1s both; }
+.boxlink { position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px; }
+.boxlink .hl { filter: drop-shadow(0 0 10px rgba(108,245,154,0.8)); stroke-dasharray: 1100; stroke-dashoffset: 1100; animation: draw 0.7s ease-out 0.9s both; }
+.boxlink .ln { stroke-dasharray: 900; stroke-dashoffset: 900; animation: draw 0.7s ease-out 1.5s both; }
+.boxlink .dot { animation: typeIn 0.2s 2.1s both; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.boxfreq { font-size: 220px; animation: typeIn 0.4s 2.2s both; }
+.boxlead { animation: rise 0.6s 2.4s both; }
+.sprite.solo { animation: none; opacity: 1; }
+/* legendas com fundo preto 20% */
+.line, .subline { left: 50%; width: auto; max-width: 1500px; transform: translateX(-50%); background: rgba(0,0,0,0.2); padding: 10px 24px; box-sizing: border-box; }
+.tweet { font-size: 44px; line-height: 1.35; color: var(--cpaper); width: 1560px; border-left: 6px solid var(--cg); padding-left: 20px; }
+.tweet-en { font-size: 26px; line-height: 1.45; color: #7FA78C; width: 1560px; padding-left: 26px; font-style: italic; }
+.scene { position: absolute; width: 1512px; height: 432px; image-rendering: pixelated; }
+.line, .subline { width: max-content; }
+.line { max-width: 1800px; }
+.bossimg { position: absolute; width: 480px; height: 614px; object-fit: cover; border: 3px solid var(--cg); box-shadow: 0 0 24px rgba(108,245,154,0.25); animation: rise 0.6s 0.1s both; }
+.kbody .clabel + .mt { margin-top: -28px; }
+.items.tight { gap: 24px; }
+.items.tight .item { padding: 22px 24px; }
+.items.tight .item p { font-size: 27px; }
+.subline.s1 { animation: capw 5s linear 6s both; }
+.subline.s2 { animation: caph 0.4s linear 11s both; }
+.line, .subline { background: rgba(0,0,0,0.4); }
+/* fundo da legenda colado ao texto, linha a linha */
+.line, .subline { background: none; padding: 0; width: 1800px; max-width: none; line-height: 1.9; }
+.subline { width: 1500px; }
+.cbg { background: rgba(0,0,0,0.4); padding: 14px 30px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.codec .big { font-size: 96px; white-space: nowrap; }
+.codec .big .bx { color: var(--alert); }
+.codec .big { font-size: 140px; line-height: 1.02; }
+.items.tight .item p.num { font-size: 60px; line-height: 1; color: var(--cg); }
+
+/* chamada do codec antes da tela */
+.callov { position: absolute; left: 0px; top: 0px; width: 1920px; height: 1080px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(circle, #0B1A10 0%, #040806 100%); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+.callov .callw { font-family: 'VT323', 'Courier New', monospace; font-size: 240px; line-height: 1; letter-spacing: 24px; color: var(--cg); text-shadow: 0 0 30px rgba(108,245,154,0.6); animation: callblink 1s steps(1, end) infinite; }
+.callov .callf { font-family: 'VT323', 'Courier New', monospace; font-size: 88px; letter-spacing: 8px; color: var(--cpaper); }
+.callov .calls { font-family: 'VT323', 'Courier New', monospace; font-size: 40px; letter-spacing: 10px; color: var(--cg-dim); }
+@keyframes callblink { 0% { opacity: 1; } 50% { opacity: 0.15; } }
+section.incoming .callov { opacity: 1; }
+.callov .callw { color: #071009; background: var(--alert); padding: 6px 40px 0 64px; text-shadow: none; box-shadow: 0 0 40px rgba(229,49,59,0.45); }
+.callov .callw { line-height: 150px; padding: 12px 16px 21px 16px; }
+.callov .callw .ls0 { letter-spacing: 0; }
+.pnoise { position: absolute; top: 132px; width: 372px; height: 452px; opacity: 0; transition: opacity 0.12s; }
+section.tuning .pnoise { opacity: 1; }
+section.tuning .portrait-img { opacity: 0 !important; }
+/* slide 2: 5 s de tela preta, HIDEO junto com a estática */
+.stw { animation: cut 0.02s linear 5s both; }
+.void .osd { animation: osdIn 0.02s linear 5s both; }
+.subline.s1 { animation: capw 5s linear 6s both; }
+.subline.s2 { animation: caph 0.4s linear 11s both; }
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage"></div></div>
+<div id="deck">
+<section id="cover" class="wp" lang="pt-BR">
+<svg class="bg" width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern id="gmin" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#1C1C1C" stroke-opacity="0.07" stroke-width="1"/></pattern>
+<pattern id="gmaj" width="200" height="200" patternUnits="userSpaceOnUse"><path d="M200 0H0V200" fill="none" stroke="#1C1C1C" stroke-opacity="0.15" stroke-width="1.5"/></pattern>
+<pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="12" stroke="#1C1C1C" stroke-width="2.5"/></pattern>
+</defs>
+<rect width="1920" height="1080" fill="#F5F5F0"/>
+<rect width="1920" height="1080" fill="url(#gmin)"/>
+<rect width="1920" height="1080" fill="url(#gmaj)"/>
+<rect x="48" y="48" width="1824" height="984" fill="none" stroke="#1C1C1C" stroke-width="3"/>
+<rect x="64" y="64" width="1792" height="952" fill="none" stroke="#1C1C1C" stroke-width="1"/>
+<line x1="128" y1="935" x2="1792" y2="935" stroke="#1C1C1C" stroke-width="2.5"/>
+<rect x="205" y="505" width="370" height="430" fill="none" stroke="#1C1C1C" stroke-width="2.5" stroke-dasharray="14 8"/>
+<rect x="1345" y="505" width="370" height="430" fill="none" stroke="#1C1C1C" stroke-width="2.5" stroke-dasharray="14 8"/>
+<rect x="575" y="640" width="150" height="56" fill="url(#hatch)" stroke="#1C1C1C" stroke-width="3"/>
+<line x1="575" y1="616" x2="725" y2="616" stroke="#1C1C1C" stroke-width="2"/>
+<line x1="575" y1="604" x2="575" y2="628" stroke="#1C1C1C" stroke-width="2"/>
+<line x1="725" y1="604" x2="725" y2="628" stroke="#1C1C1C" stroke-width="2"/>
+<path d="M740 935 Q1010 300 1280 935" fill="none" stroke="#1C1C1C" stroke-width="2.5" stroke-dasharray="10 10"/>
+<circle cx="1010" cy="617" r="7" fill="#1C1C1C"/>
+<line x1="1010" y1="617" x2="1010" y2="935" stroke="#1C1C1C" stroke-width="1.5" stroke-dasharray="4 6"/>
+<g fill="none" stroke="#1C1C1C" stroke-width="2.5">
+<rect x="205" y="430" width="700" height="30" fill="url(#hatch)" fill-opacity="0.35"/>
+<rect x="1015" y="430" width="700" height="30" fill="url(#hatch)" fill-opacity="0.35"/>
+<rect x="925" y="420" width="70" height="50"/>
+</g>
+<g stroke="#1C1C1C" stroke-width="1" stroke-opacity="0.5">
+<line x1="275" y1="430" x2="275" y2="460"/>
+<line x1="345" y1="430" x2="345" y2="460"/>
+<line x1="415" y1="430" x2="415" y2="460"/>
+<line x1="485" y1="430" x2="485" y2="460"/>
+<line x1="555" y1="430" x2="555" y2="460"/>
+<line x1="625" y1="430" x2="625" y2="460"/>
+<line x1="695" y1="430" x2="695" y2="460"/>
+<line x1="765" y1="430" x2="765" y2="460"/>
+<line x1="835" y1="430" x2="835" y2="460"/>
+<line x1="1085" y1="430" x2="1085" y2="460"/>
+<line x1="1155" y1="430" x2="1155" y2="460"/>
+<line x1="1225" y1="430" x2="1225" y2="460"/>
+<line x1="1295" y1="430" x2="1295" y2="460"/>
+<line x1="1365" y1="430" x2="1365" y2="460"/>
+<line x1="1435" y1="430" x2="1435" y2="460"/>
+<line x1="1505" y1="430" x2="1505" y2="460"/>
+<line x1="1575" y1="430" x2="1575" y2="460"/>
+<line x1="1645" y1="430" x2="1645" y2="460"/>
+</g>
+<g>
+<rect x="217" y="517" width="90" height="63" fill="#009C3B"/>
+<polygon points="262.0,523 300,548.5 262.0,574 224,548.5" fill="#FFDF00"/>
+<circle cx="262.0" cy="548.5" r="15" fill="#002776"/>
+<path d="M247.5 545.5 Q263.0 540.5 276.0 552.5" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+<rect x="217" y="517" width="90" height="63" fill="none" stroke="#1C1C1C" stroke-width="2"/>
+</g>
+<g><rect x="1607" y="517" width="96" height="50.5" fill="#B22234"/>
+<rect x="1607" y="520.88" width="96" height="3.88" fill="#FFFFFF"/>
+<rect x="1607" y="528.65" width="96" height="3.88" fill="#FFFFFF"/>
+<rect x="1607" y="536.42" width="96" height="3.88" fill="#FFFFFF"/>
+<rect x="1607" y="544.19" width="96" height="3.88" fill="#FFFFFF"/>
+<rect x="1607" y="551.96" width="96" height="3.88" fill="#FFFFFF"/>
+<rect x="1607" y="559.73" width="96" height="3.88" fill="#FFFFFF"/>
+<rect x="1607" y="517" width="38.4" height="27.19" fill="#3C3B6E"/>
+<circle cx="1610.4" cy="520.0" r="1.1" fill="#FFFFFF"/>
+<circle cx="1616.7" cy="520.0" r="1.1" fill="#FFFFFF"/>
+<circle cx="1623.0" cy="520.0" r="1.1" fill="#FFFFFF"/>
+<circle cx="1629.3" cy="520.0" r="1.1" fill="#FFFFFF"/>
+<circle cx="1635.6" cy="520.0" r="1.1" fill="#FFFFFF"/>
+<circle cx="1641.9" cy="520.0" r="1.1" fill="#FFFFFF"/>
+<circle cx="1613.6" cy="525.3" r="1.1" fill="#FFFFFF"/>
+<circle cx="1619.9" cy="525.3" r="1.1" fill="#FFFFFF"/>
+<circle cx="1626.2" cy="525.3" r="1.1" fill="#FFFFFF"/>
+<circle cx="1632.5" cy="525.3" r="1.1" fill="#FFFFFF"/>
+<circle cx="1638.8" cy="525.3" r="1.1" fill="#FFFFFF"/>
+<circle cx="1610.4" cy="530.6" r="1.1" fill="#FFFFFF"/>
+<circle cx="1616.7" cy="530.6" r="1.1" fill="#FFFFFF"/>
+<circle cx="1623.0" cy="530.6" r="1.1" fill="#FFFFFF"/>
+<circle cx="1629.3" cy="530.6" r="1.1" fill="#FFFFFF"/>
+<circle cx="1635.6" cy="530.6" r="1.1" fill="#FFFFFF"/>
+<circle cx="1641.9" cy="530.6" r="1.1" fill="#FFFFFF"/>
+<circle cx="1613.6" cy="535.9" r="1.1" fill="#FFFFFF"/>
+<circle cx="1619.9" cy="535.9" r="1.1" fill="#FFFFFF"/>
+<circle cx="1626.2" cy="535.9" r="1.1" fill="#FFFFFF"/>
+<circle cx="1632.5" cy="535.9" r="1.1" fill="#FFFFFF"/>
+<circle cx="1638.8" cy="535.9" r="1.1" fill="#FFFFFF"/>
+<circle cx="1610.4" cy="541.2" r="1.1" fill="#FFFFFF"/>
+<circle cx="1616.7" cy="541.2" r="1.1" fill="#FFFFFF"/>
+<circle cx="1623.0" cy="541.2" r="1.1" fill="#FFFFFF"/>
+<circle cx="1629.3" cy="541.2" r="1.1" fill="#FFFFFF"/>
+<circle cx="1635.6" cy="541.2" r="1.1" fill="#FFFFFF"/>
+<circle cx="1641.9" cy="541.2" r="1.1" fill="#FFFFFF"/>
+<rect x="1607" y="517" width="96" height="50.5" fill="none" stroke="#1C1C1C" stroke-width="2"/></g>
+</svg>
+<img class="scene" src="assets/cover_scene.gif" alt="Blanka e Guile no Street Fighter II: Guile lança o Sonic Boom e Blanka responde com o Electric Thunder" style="left:204px; top:504px;">
+<div class="head">
+<h1>A ciência dos<br>jogos de luta</h1>
+</div>
+<div class="stamp">
+<p class="first">PROJETO: STREET FIGHTER</p>
+<p>DESENHO: LUCAS CASANOVA</p>
+<p>ESCALA: 1 frame = 1/60 s</p>
+<p>GÊNERO: luta 1v1 · 2D</p>
+<p>FINALIDADE: pura diversão</p>
+</div>
+<p class="note" style="left:205px; top:948px; width:500px;"><b>INPUT:</b> 236 + P</p>
+<p class="note c" style="left:560px; top:568px; width:180px;">alcance</p>
+<p class="note" style="left:575px; top:704px; width:200px;"><b>HITBOX</b></p>
+<p class="note" style="left:1345px; top:948px; width:370px; text-align:right;"><b>HURTBOX</b></p>
+<p class="note c" style="left:780px; top:540px; width:460px;">y(t) = v₀·t − ½·g·t²</p>
+<p class="note c" style="left:720px; top:792px; width:580px;">startup · active · recovery</p>
+<p class="note" style="left:205px; top:466px; width:400px; font-size:24px;"><b>P1</b> BLANKA · LIFE</p>
+<p class="note" style="left:1315px; top:466px; width:400px; font-size:24px; text-align:right;">LIFE · GUILE <b>P2</b></p>
+<p class="note c" style="left:925px; top:426px; width:70px; font-size:30px;"><b>99</b></p>
+<div class="frames"><div class="su"></div><div class="ac"></div><div class="re"></div></div>
+<p class="note c" style="left:780px; top:894px; width:460px;">1 frame ≈ 16,7 ms</p>
+<aside>Comece sério, como se fosse mesmo falar de jogos de luta. Uns 20 segundos: “Hoje eu trouxe umas curiosidades nerds sobre como um jogo de luta funciona por dentro: o que é um frame, o que é uma hitbox, por que o netcode importa…” Blanka fica à esquerda, com a bandeirinha do Brasil no canto, e Guile à direita, com a dos EUA, com os sprites do Street Fighter II: o Guile lança o Sonic Boom, que atravessa a tela, e o Blanka responde com o Electric Thunder, em loop de 5 segundos. Avance no meio de uma frase, como se tivesse passado sem querer.</aside>
+</section>
+<section id="glitch" class="void" lang="pt-BR" data-sound="static" data-sound-delay="5">
+<div class="stw">
+<canvas class="noise" width="480" height="270" aria-hidden="true"></canvas>
+<div class="roll"></div>
+<div class="scan"></div>
+<p class="chan">CH 02</p>
+</div>
+<p class="osd">HIDEO</p>
+<p class="subline s1"><span class="cbg"><b>???:</b> Eu vejo dentro da mente dele… e vejo uma palestra sobre jogos de luta.</span></p>
+<p class="subline s2"><span class="cbg"><b>???:</b> Chega. A partir de agora, esta apresentação pertence à FOXHOUND.</span></p>
+<aside>Começa com 5 segundos de tela preta: fique em silêncio, “Ué… caiu o sinal?”. Aos 5 segundos corta seco para a estática com chiado e o HIDEO verde aparece no canto (a piada do Mantis no jogo original). 1 segundo depois entra a legenda de alguém que ainda não deu as caras, e aos 11 ela anuncia que a apresentação pertence à FOXHOUND. Avance: o Mantis entra.</aside>
+</section>
+<section id="mantis" class="mantis" lang="pt-BR" data-autoadvance="video">
+<img class="clip" src="assets/mantis_poster.jpg" data-video="assets/mantis.mp4" data-video-loop="off" alt="Cena do Psycho Mantis flutuando diante do Snake em Metal Gear Solid, sem som">
+<div class="scrim"></div>
+<div class="scan"></div>
+<p class="rec">● TRANSMISSÃO INVADIDA</p>
+<p class="osd">HIDEO</p>
+<p class="line cap c1"><span class="cbg"><b>MANTIS:</b> Frame data, hein? Você ia explicar que um soco fraco sai em 4 frames. Numa festa. Fascinante.</span></p>
+<p class="line cap c2"><span class="cbg"><b>MANTIS:</b> Hitbox… hurtbox… pushbox… Três caixinhas invisíveis. Você ia desenhar todas, não ia?</span></p>
+<p class="line cap c3"><span class="cbg"><b>MANTIS:</b> Ia contar que o combo nasceu de um bug do Street Fighter II. Eu vi. Eu bocejei.</span></p>
+<p class="line cap c4"><span class="cbg"><b>MANTIS:</b> Eu li o seu memory card: centenas de horas no modo treino, batendo num boneco que não revida. Impressionante.</span></p>
+<aside>Não clique: o vídeo da cena do Mantis roda sem som por 24 segundos e as 4 legendas trocam sozinhas, uma a cada 6 segundos. Leia com voz arrastada e irônica. Quando o vídeo termina, o slide avança sozinho para a ligação do codec.</aside>
+</section>
+<section id="codec" class="codec" lang="pt-BR" data-auto="seq" data-intro="assets/codec_call.mp3" data-intro-ms="3800">
+<div class="portrait pl" style="left:128px;"></div>
+<img class="portrait-img pl" src="assets/codec_campbell.jpg" alt="Retrato do Coronel Campbell no codec do Metal Gear Solid" style="left:132px;">
+<canvas class="noise pnoise" data-tint="green" width="124" height="151" style="left:132px;" aria-hidden="true"></canvas>
+<p class="ptag" style="left:128px;">CAMPBELL</p>
+<svg class="tuner" width="800" height="460" viewBox="0 0 800 460" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<rect x="4" y="4" width="792" height="452" fill="#0C2416" fill-opacity="0.6" stroke="#2E7A4C" stroke-width="3"/>
+<line x1="40" y1="36" x2="40" y2="70" stroke="#6CF59A" stroke-width="3"/><line x1="58" y1="52" x2="58" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="76" y1="52" x2="76" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="94" y1="52" x2="94" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="112" y1="52" x2="112" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="130" y1="36" x2="130" y2="70" stroke="#6CF59A" stroke-width="3"/><line x1="148" y1="52" x2="148" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="166" y1="52" x2="166" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="184" y1="52" x2="184" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="202" y1="52" x2="202" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="220" y1="36" x2="220" y2="70" stroke="#6CF59A" stroke-width="3"/><line x1="238" y1="52" x2="238" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="256" y1="52" x2="256" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="274" y1="52" x2="274" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="292" y1="52" x2="292" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="310" y1="36" x2="310" y2="70" stroke="#6CF59A" stroke-width="3"/><line x1="328" y1="52" x2="328" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="346" y1="52" x2="346" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="364" y1="52" x2="364" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="382" y1="52" x2="382" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="400" y1="36" x2="400" y2="70" stroke="#6CF59A" stroke-width="3"/><line x1="418" y1="52" x2="418" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="436" y1="52" x2="436" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="454" y1="52" x2="454" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="472" y1="52" x2="472" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="490" y1="36" x2="490" y2="70" stroke="#6CF59A" stroke-width="3"/><line x1="508" y1="52" x2="508" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="526" y1="52" x2="526" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="544" y1="52" x2="544" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="562" y1="52" x2="562" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="580" y1="36" x2="580" y2="70" stroke="#6CF59A" stroke-width="3"/><line x1="598" y1="52" x2="598" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="616" y1="52" x2="616" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="634" y1="52" x2="634" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="652" y1="52" x2="652" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="670" y1="36" x2="670" y2="70" stroke="#6CF59A" stroke-width="3"/><line x1="688" y1="52" x2="688" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="706" y1="52" x2="706" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="724" y1="52" x2="724" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="742" y1="52" x2="742" y2="70" stroke="#6CF59A" stroke-width="2"/><line x1="760" y1="36" x2="760" y2="70" stroke="#6CF59A" stroke-width="3"/>
+<polygon points="400,76 388,96 412,96" fill="#F2B33D"/>
+<rect x="40" y="410" width="34" height="20" fill="#2E7A4C"/><rect x="86" y="398" width="34" height="32" fill="#2E7A4C"/><rect x="132" y="386" width="34" height="44" fill="#2E7A4C"/><rect x="178" y="372" width="34" height="58" fill="#2E7A4C"/><rect x="224" y="358" width="34" height="72" fill="#2E7A4C"/><rect x="270" y="344" width="34" height="86" fill="#2E7A4C"/><rect x="316" y="330" width="34" height="100" fill="#2E7A4C"/><rect x="362" y="316" width="34" height="114" fill="#2E7A4C"/><rect x="408" y="316" width="34" height="114" fill="#2E7A4C"/><rect x="454" y="330" width="34" height="100" fill="#2E7A4C"/><rect x="500" y="344" width="34" height="86" fill="#2E7A4C"/><rect x="546" y="358" width="34" height="72" fill="#2E7A4C"/><rect x="592" y="372" width="34" height="58" fill="#2E7A4C"/><rect x="638" y="386" width="34" height="44" fill="#2E7A4C"/><rect x="684" y="398" width="34" height="32" fill="#2E7A4C"/><rect x="730" y="410" width="34" height="20" fill="#2E7A4C"/>
+</svg>
+<p class="freq">140.85</p>
+<div class="fkeys"><p>PTT</p><p class="mid">CODEC</p><p>MEMORY</p></div>
+<div class="portrait pr" style="left:1412px;"></div>
+<img class="portrait-img pr" src="assets/codec_snake.jpg" alt="Retrato do Solid Snake no codec do Metal Gear Solid" style="left:1416px;">
+<canvas class="noise pnoise" data-tint="green" width="124" height="151" style="left:1416px;" aria-hidden="true"></canvas>
+<p class="ptag" style="left:1412px;">SNAKE</p>
+<div class="dlg">
+<p class="cline fragment type" data-speaker="l"><b>CAMPBELL:</b> Snake, está me ouvindo? A FOXHOUND sequestrou a apresentação.</p>
+<p class="cline fragment type" data-speaker="r"><b>SNAKE:</b> Era pra ser uma palestra sobre jogos de luta, Coronel.</p>
+<p class="cline fragment type" data-speaker="l"><b>CAMPBELL:</b> Esqueça os jogos de luta. Sua nova missão é falar do homem que criou o Mantis. E você.</p>
+<p class="cline fragment type" data-speaker="r"><b>SNAKE:</b> O criador… Hideo Kojima.</p>
+<p class="cline fragment type" data-speaker="l"><b>CAMPBELL:</b> Isso. Conte quem ele é e como ele pensa. E evite os guardas.</p>
+<p class="cline fragment type" data-speaker="l"><b>CAMPBELL:</b> Para avançar, aperte → no teclado ou clique com o mouse. Para voltar, aperte ←.</p>
+<p class="cline fragment type" data-speaker="r"><b>SNAKE:</b> Entendido. Iniciando a missão.</p>
+</div>
+<div class="callov" aria-hidden="true"><p class="callw">CAL<span class="ls0">L</span></p><p class="callf">140.85</p><p class="calls">RECEBENDO CHAMADA</p></div>
+<div class="scan"></div>
+<aside>Começa como uma chamada do codec no jogo: “CALL” piscando e o toque do rádio. Depois de dois toques a tela do codec abre, com um chiado verde de rádio nos retratos antes do Campbell e do Snake aparecerem (um clique atende na hora). A ligação do codec roda sozinha: as 7 falas são digitadas uma depois da outra, e o retrato de quem fala acende. Se quiser acelerar, um clique pula para a próxima fala. Depois da última fala, avance.</aside>
+</section>
+<section id="takeover" class="codec" lang="pt-BR" data-transition="fade">
+<div class="stack">
+<p class="tl" style="--i:0">&gt; ciencia_dos_jogos_de_luta.pptx&#160;......&#160;<span class="ok">APAGADO</span></p>
+<p class="tl" style="--i:1">&gt; frame_data_ryu_completo.xlsx&#160;........&#160;<span class="ok">APAGADO</span></p>
+<p class="tl" style="--i:2">&gt; rollback_v7_FINAL_agora_vai.doc&#160;.....&#160;<span class="ok">APAGADO</span></p>
+<p class="tl" style="--i:3">&gt; carregando <span class="go">kojima.exe</span> …</p>
+</div>
+<div class="life"><p class="lbl">LOADING</p><div class="track blocks"><i class="blk" style="--d:3.00s"></i><i class="blk" style="--d:3.13s"></i><i class="blk" style="--d:3.26s"></i><i class="blk" style="--d:3.39s"></i><i class="blk" style="--d:3.52s"></i><i class="blk" style="--d:3.65s"></i><i class="blk" style="--d:3.78s"></i><i class="blk" style="--d:3.91s"></i><i class="blk" style="--d:4.04s"></i><i class="blk" style="--d:4.17s"></i><i class="blk" style="--d:4.30s"></i><i class="blk" style="--d:4.43s"></i><i class="blk" style="--d:4.56s"></i><i class="blk" style="--d:4.69s"></i><i class="blk" style="--d:4.82s"></i><i class="blk" style="--d:4.95s"></i><i class="blk" style="--d:5.08s"></i><i class="blk" style="--d:5.21s"></i><i class="blk" style="--d:5.34s"></i><i class="blk" style="--d:5.47s"></i><i class="blk" style="--d:5.60s"></i><i class="blk" style="--d:5.73s"></i><i class="blk" style="--d:5.86s"></i><i class="blk" style="--d:5.99s"></i><i class="blk" style="--d:6.12s"></i></div></div>
+<p class="big" style="animation-delay:6.6s">A mente por trás<br>da saga MGS<span class="bx">!</span></p>
+<div class="scan"></div>
+<aside>Não clique: deixe a animação rolar sozinha (uns 7 segundos). Os arquivos da palestra original vão sendo apagados, a barra de LOADING enche bloco a bloco e aparece a frase. Leia com voz dramática: “A mente por trás da saga MGS!” Avance.</aside>
+</section>
+<section id="kojima" class="codec" lang="pt-BR" data-transition="fade">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:100%"></div></div></div>
+<p class="mfreq">NOVA MISSÃO</p>
+<div class="kbody kin">
+<p class="clabel" style="--i:0">OPERAÇÃO KOJÊNIO · 140.85</p>
+<h1 class="ttl" style="--i:1">Hideo <span class="g">Kojima</span></h1>
+<h2 class="ttl2" style="--i:2">e sua visão artística</h2>
+<p class="by" style="--i:3">por Lucas Casanova</p>
+</div>
+<div class="scan"></div>
+<aside>A ligação terminou: agora sim, a apresentação de verdade. A barra de LIFE começa cheia e vai esvaziando até o fim, como um relógio. “Kojima é o criador de Metal Gear, e do Mantis que acabou de invadir aqui.”</aside>
+</section>
+<section id="origem" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:96%"></div></div></div>
+<p class="mfreq">ARQUIVO 01 · CINEMA</p>
+<img class="bossimg" src="assets/kojima_codec.jpg" alt="Retrato de Hideo Kojima, de óculos e paletó preto, em tons de verde do codec" style="left:128px;top:230px;">
+<div class="kbody kin" style="padding-left:536px;">
+<p class="clabel" style="--i:0">HIDEO KOJIMA</p>
+<h2 class="mt" style="--i:0;font-size:80px;">Um cineasta que foi parar <span class="g">nos videogames</span></h2>
+<div class="items c3 tight" style="--i:1">
+<div class="item"><p class="num">1963</p><p>Nasce em Tóquio. Cresce vendo filmes, muitos filmes.</p></div>
+<div class="item"><p class="num">SONHO</p><p>Queria ser diretor de cinema. Acabou dirigindo jogos como se fossem filmes.</p></div>
+<div class="item"><p class="num">HOJE</p><p>Ainda posta crítica de quase tudo que assiste.</p></div>
+</div>
+<p class="quote" style="--i:2;font-size:48px;">“Meu corpo é 70% feito de filmes.” <span class="who">— Hideo Kojima</span></p>
+</div>
+<div class="scan"></div>
+<aside>À esquerda, o próprio Hideo Kojima. O fanatismo por cinema explica tudo que vem depois. A frase dos 70% é a bio dele nas redes há anos. Ele posta opinião sobre os filmes que vê, e o próximo slide é o exemplo mais famoso.</aside>
+</section>
+<section id="furiosa" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:90%"></div></div></div>
+<p class="mfreq">X · @HIDEO_KOJIMA_EN</p>
+<div class="kbody kin">
+<p class="clabel" style="--i:0">KOJIMA SOBRE FURIOSA, DE GEORGE MILLER</p>
+<p class="tweet" style="--i:1">Assisti a “Furiosa: Uma Saga Mad Max”! Este filme, que supera fácil o “MAD” e vai além até da “FURY”, está no seu “MAX” (obra-prima)! Desde que vi o primeiro filme, aos 16 anos, George Miller me salvou, me encorajou e mudou meu jeito de viver incontáveis vezes. Ele é meu Deus, e a SAGA que ele conta é minha Bíblia.</p>
+<p class="tweet-en" style="--i:2" lang="en">Witnessed “Furiosa: A Mad Max Saga”! This movie, which easily surpasses “MAD” and even past “FURY”, is at its “MAX” (masterpiece)! Ever since I saw the first film when I was 16 years old, George Miller has saved me, encouraged me, and changed my way of life countless times. He is my God, and the SAGA that he tells is my Bible.</p>
+<p class="src" style="--i:3">Post de @HIDEO_KOJIMA_EN no X, 10 de maio de 2024. Tradução livre; o original em inglês fica embaixo.</p>
+</div>
+<div class="scan"></div>
+<aside>O tweet completo sobre Furiosa, com a tradução embaixo. Repare na brincadeira com o nome da franquia: passa do “MAD”, vai além da “FURY” e chega ao “MAX”. Leia a última frase com cara de fã: “Ele é meu Deus, e a SAGA que ele conta é minha Bíblia.”</aside>
+</section>
+<section id="limite" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:85%"></div></div></div>
+<p class="mfreq">ARQUIVO 02 · KONAMI</p>
+<div class="kbody kin">
+<h2 class="mt" style="--i:0">De estagiário do MSX <span class="g">ao Solid</span></h2>
+<div class="tline c5" style="--i:1">
+<div class="tnode"><p class="yr">1986</p><h3>Konami</h3><p>Entra na divisão de MSX.</p></div>
+<div class="tnode"><p class="yr">1987</p><h3>Metal Gear</h3><p>O MSX2 não aguentava muitos inimigos na tela. Nasce a furtividade.</p></div>
+<div class="tnode"><p class="yr">1988</p><h3>Snatcher</h3><p>Aventura cyberpunk com cara de Blade Runner.</p></div>
+<div class="tnode"><p class="yr">1990</p><h3>Metal Gear 2</h3><p>A sequência que já tinha quase tudo do MGS1.</p></div>
+<div class="tnode"><p class="yr">1994</p><h3>Policenauts</h3><p>Mais uma aventura que parecia filme.</p></div>
+</div>
+</div>
+<div class="scan"></div>
+<aside>Bem rápido. A ideia central é 1987: o gênero stealth nasceu de uma limitação. O hardware não dava conta de muitos inimigos e tiros, então em vez de lutar o jogador teria que se esconder. Depois de Snatcher e Policenauts, ele chega ao PlayStation.</aside>
+</section>
+<section id="mgs1" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:79%"></div></div></div>
+<p class="mfreq">PLAYSTATION · 1998</p>
+<div class="kbody kin">
+<h2 class="mt" style="--i:0">1998: um filme <span class="g">que você joga</span></h2>
+<div class="items c3" style="--i:1">
+<div class="item"><h3>Câmera</h3><p>Cenas no próprio motor do jogo, com cortes, closes e ângulos de cinema.</p></div>
+<div class="item"><h3>Elenco</h3><p>Diálogos dublados de ponta a ponta, coisa rara no PS1.</p></div>
+<div class="item"><h3>Codec</h3><p>Um rádio que conta a história, dá dicas e às vezes conversa sobre o mundo real.</p></div>
+</div>
+<p class="lead" style="--i:2;width:1500px"><b>Shadow Moses foi montada primeiro em LEGO.</b> Kojima filmava a maquete com uma câmera para escolher os ângulos. As peças acabaram, e a equipe deu mais LEGO de presente de aniversário pra ele.</p>
+</div>
+<div class="scan"></div>
+<aside>Metal Gear Solid, PS1. O salto pro 3D deixou o Kojima finalmente “filmar”. A história do LEGO ele mesmo contou num tweet em 2022, e em 2024 viralizou um vídeo dele passando a câmera pela maquete.</aside>
+</section>
+<section id="truques" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:74%"></div></div></div>
+<p class="mfreq">BOSS · PSYCHO MANTIS</p>
+<img class="bossimg" src="assets/mantis_boss.jpg" alt="Psycho Mantis flutuando na sala do escritório, em Metal Gear Solid" style="left:128px;top:230px;">
+<div class="kbody top kin" style="padding-left:536px;">
+<p class="clabel" style="--i:0">PSYCHO MANTIS</p>
+<h2 class="mt" style="--i:0;font-size:80px;">O chefe que <span class="g">joga com você</span></h2>
+<div class="items c2" style="--i:1">
+<div class="item"><h3>Memory card</h3><p>Lê os seus saves e comenta os outros jogos da Konami que você jogou.</p></div>
+<div class="item"><h3>HIDEO</h3><p>Apaga a tela e finge que a TV trocou de canal.</p></div>
+<div class="item"><h3>Vibração</h3><p>Pede pra pôr o controle no chão e “move” ele com a mente.</p></div>
+<div class="item"><h3>Porta 2</h3><p>Pra vencer: troque o controle de entrada. Aí ele não lê sua mente.</p></div>
+</div>
+</div>
+<div class="scan"></div>
+<aside>À esquerda, o próprio Psycho Mantis, o chefe da cena do começo. Agora a abertura faz sentido: tudo que o Mantis fez com a gente no começo é o que ele faz no jogo. A solução de trocar o controle de porta é uma das coisas mais geniais e absurdas da história dos games.</aside>
+</section>
+<section id="caixa" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:68%"></div></div></div>
+<p class="mfreq">FREQ. ????</p>
+<h2 class="mt" style="position:absolute;left:128px;top:128px;width:1664px;">A resposta estava <span class="g">na caixa do CD</span></h2>
+<img class="boxart" src="assets/mgs1_box_back.jpg" alt="Verso da caixa americana de Metal Gear Solid para PlayStation, com fotos do jogo" style="left:128px;top:262px;width:760px;height:642px;">
+<svg class="boxlink" width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<rect class="hl" x="448" y="652" width="154" height="105" fill="none" stroke="#6CF59A" stroke-width="5"/>
+<path class="ln" d="M602 704 H785 V470 H952" fill="none" stroke="#6CF59A" stroke-width="4"/>
+<circle class="dot" cx="956" cy="470" r="8" fill="#6CF59A"/>
+</svg>
+<p class="bigfreq boxfreq" style="position:absolute;left:968px;top:365px;width:824px;">140.15</p>
+<p class="lead boxlead" style="position:absolute;left:968px;top:620px;width:824px;">No MGS1, o jogo manda procurar a frequência da Meryl “no verso do CD”. Ela estava na foto do codec impressa <b>no verso da caixa física</b>.</p>
+<div class="scan"></div>
+<aside>Muita gente ficou travada aqui, procurando dentro do jogo. A frequência está na foto do codec no verso da caixa, destacada em verde. A caixa do jogo era parte do jogo.</aside>
+</section>
+<section id="mgs2" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:62%"></div></div></div>
+<p class="mfreq">PS2 · 2001</p>
+<img class="bossimg" src="assets/raiden.jpg" alt="Raiden apontando uma pistola, em Metal Gear Solid 2" style="left:128px;top:230px;">
+<div class="kbody kin" style="padding-left:536px;">
+<p class="clabel" style="--i:0">RAIDEN</p>
+<h2 class="mt" style="--i:0;font-size:80px;">MGS2 trocou o herói <span class="g">e previu o futuro</span></h2>
+<div class="items c2" style="--i:1">
+<div class="item"><h3>Raiden</h3><p>Todo o marketing mostrava o Snake. No jogo, você passa quase tudo com um novato loiro.</p></div>
+<div class="item"><h3>Fake news</h3><p>No final, uma IA explica que o excesso de informação prende as pessoas em bolhas e que alguém precisa “filtrar” a verdade.</p></div>
+</div>
+<p class="lead" style="--i:2">Em 2001 parecia delírio. Hoje parece noticiário.</p>
+</div>
+<div class="scan"></div>
+<aside>À esquerda, o Raiden, o novato que tomou o lugar do Snake. Duas pegadinhas num jogo só: a troca de protagonista, que irritou meio mundo, e a profecia sobre informação. Vale ler o segundo card devagar.</aside>
+</section>
+<section id="mgs3" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:57%"></div></div></div>
+<p class="mfreq">PS2 · 2004</p>
+<img class="bossimg" src="assets/naked_snake.jpg" alt="Naked Snake na selva, em Metal Gear Solid 3: Snake Eater" style="left:128px;top:230px;">
+<div class="kbody kin" style="padding-left:536px;">
+<p class="clabel" style="--i:0">NAKED SNAKE</p>
+<h2 class="mt" style="--i:0;font-size:80px;">1964: a origem <span class="g">do Big Boss</span></h2>
+<div class="items c3 tight" style="--i:1">
+<div class="item"><h3>Snake Eater</h3><p>Largado sozinho na selva, ele precisa comer o que encontra para sobreviver. Inclusive cobras.</p></div>
+<div class="item"><h3>“Jack”</h3><p>Na abertura, ele é chamado de “Jack”, o nome do Raiden, e salta com uma máscara igual à do Raiden no MGS2.</p></div>
+<div class="item"><h3>Prequel</h3><p>A máscara sai e vem a surpresa: é o Naked Snake, em 1964. A origem do Big Boss.</p></div>
+</div>
+<p class="small" style="--i:2">Em 2025, a Konami lançou <b>MGS Delta: Snake Eater</b>, um remake 1:1 do MGS3, sem envolvimento do Kojima.</p>
+</div>
+<div class="scan"></div>
+<aside>À esquerda, o Naked Snake, o protagonista do MGS3. O nome do jogo é literal: Snake é largado na selva e come o que encontrar, cobras incluídas. E o Kojima trollou de novo: depois de todo mundo reclamar do Raiden no MGS2, o MGS3 começa com o protagonista sendo chamado de “Jack”, o nome do Raiden, e saltando com uma máscara igual à dele. Até ali ninguém sabia que era um prequel com o Naked Snake, o futuro Big Boss. Guarde isso para o organograma do final. Em 2025 o jogo ganhou um remake fiel, MGS Delta: Snake Eater, feito pela Konami sem o Kojima.</aside>
+</section>
+<section id="theend" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:54%"></div></div></div>
+<p class="mfreq">BOSS · COBRA UNIT</p>
+<img class="bossimg" src="assets/the_end.jpg" alt="The End, o velho sniper camuflado com seu papagaio, em Metal Gear Solid 3" style="left:128px;top:230px;">
+<div class="kbody kin" style="padding-left:536px;">
+<p class="clabel" style="--i:0">THE END</p>
+<h2 class="mt" style="--i:0;font-size:80px;">O chefe que <span class="g">morre de velhice</span></h2>
+<div class="items c3 tight" style="--i:1">
+<div class="item"><h3>Centenário</h3><p>Sniper de uns 100 anos, tido como o pai do tiro de precisão. Faz fotossíntese e anda com um papagaio.</p></div>
+<div class="item"><h3>Duelo</h3><p>A luta é um duelo de snipers no meio da floresta, que pode durar horas.</p></div>
+<div class="item"><h3>Velhice</h3><p>Salve no meio da luta e espere uma semana, ou adiante o relógio do console: ele morre de velhice.</p></div>
+</div>
+<p class="small" style="--i:2">Ou atire nele antes, quando ele aparece numa cadeira de rodas, e a luta nem acontece.</p>
+</div>
+<div class="scan"></div>
+<aside>The End é o sniper mais velho da Unidade Cobra. O normal é um duelo longo na floresta, mas o Kojima deixou atalhos absurdos: salvar e voltar uma semana depois, adiantar o relógio do console, ou acertá-lo antes da luta, quando ele aparece numa cadeira de rodas. Pergunte quem já tentou esperar a semana.</aside>
+</section>
+<section id="mgs4" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:51%"></div></div></div>
+<p class="mfreq">PS3 · 2008</p>
+<img class="bossimg" src="assets/old_snake_poster.jpg" data-video="assets/old_snake.mp4" alt="Solid Snake envelhecendo e virando o Old Snake, em Metal Gear Solid 4" style="left:128px;top:230px;">
+<div class="kbody kin" style="padding-left:536px;">
+<p class="clabel" style="--i:0">OLD SNAKE</p>
+<h2 class="mt" style="--i:0;font-size:80px;">MGS 4 <span class="g">e o Guinness Book</span></h2>
+<p class="bigfreq" style="--i:1;font-size:220px;">27 MIN</p>
+<p class="lead" style="--i:2"><b>Metal Gear Solid 4: Guns of the Patriots</b> tem a cutscene mais longa de um videogame, segundo o Guinness. As cenas do final, somadas, passam de <b>71 minutos</b>.</p>
+<p class="small" style="--i:3">Depois, Peace Walker (2010) voltou à história do Big Boss.</p>
+</div>
+<div class="scan"></div>
+<aside>À esquerda, o Snake envelhecendo e virando o Old Snake. MGS4 fecha a história do Solid Snake, agora envelhecido. O recorde é de 2008. Peace Walker entra só como ponte para o MGSV.</aside>
+</section>
+<section id="konami" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:46%"></div></div></div>
+<p class="mfreq">2015</p>
+<div class="kbody kin">
+<h2 class="mt" style="--i:0">MGSV e o divórcio <span class="r">com a Konami</span></h2>
+<div class="tline" style="--i:1">
+<div class="tnode bad"><p class="yr">MAR 2015</p><h3>Nome some</h3><p>A Konami tira “Kojima” da capa e do marketing.</p></div>
+<div class="tnode"><p class="yr">SET 2015</p><h3>MGSV</h3><p>The Phantom Pain sai em 1º de setembro. Último Metal Gear dele.</p></div>
+<div class="tnode bad"><p class="yr">DEZ 2015</p><h3>The Game Awards</h3><p>MGSV ganha, mas a Konami o proíbe de ir receber.</p></div>
+<div class="tnode"><p class="yr">DEZ 2015</p><h3>Independente</h3><p>Funda a Kojima Productions em 16 de dezembro.</p></div>
+</div>
+</div>
+<div class="scan"></div>
+<aside>A saída foi feia e pública. No The Game Awards de 3 de dezembro de 2015, o Geoff Keighley contou no palco que um advogado da Konami proibiu o Kojima de viajar, porque ele ainda estava sob contrato. O Kiefer Sutherland recebeu o prêmio no lugar dele e a plateia vaiou.</aside>
+</section>
+<section id="pt" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:40%"></div></div></div>
+<p class="mfreq">P.T. · 2014</p>
+<div class="kbody kin">
+<h2 class="mt" style="--i:0">P.T.: o demo <span class="r">que virou lenda</span></h2>
+<div class="tline" style="--i:1">
+<div class="tnode"><p class="yr">AGO 2014</p><h3>Surpresa</h3><p>Um demo de terror misterioso aparece na PSN. No fim, revela Silent Hills.</p></div>
+<div class="tnode"><p class="yr">2014</p><h3>Sonho</h3><p>Kojima, Guillermo del Toro e Norman Reedus no mesmo projeto.</p></div>
+<div class="tnode bad"><p class="yr">ABR 2015</p><h3>Cancelado</h3><p>A Konami confirma o fim de Silent Hills no dia 27.</p></div>
+<div class="tnode bad"><p class="yr">ABR 2015</p><h3>Apagado</h3><p>Dois dias depois, o P.T. sai da loja. Quem apagou nunca mais baixou.</p></div>
+</div>
+</div>
+<div class="scan"></div>
+<aside>O P.T. é um corredor de casa que se repete, cada vez mais estranho. Virou lenda justamente porque sumiu: consoles com o P.T. instalado chegaram a ser vendidos mais caro.</aside>
+</section>
+<section id="ds" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:34%"></div></div></div>
+<p class="mfreq">KOJIMA PRODUCTIONS</p>
+<div class="kbody kin">
+<h2 class="mt" style="--i:0">Death Stranding: <span class="g">o entregador do fim do mundo</span></h2>
+<div class="items c2" style="--i:1">
+<div class="item"><p class="num">2019</p><h3>Death Stranding</h3><p>Norman Reedus atravessa um país destruído entregando encomendas e reconectando as pessoas.</p></div>
+<div class="item"><p class="num">2025</p><h3>Death Stranding 2</h3><p>On the Beach sai em 26 de junho no PS5. A conexão continua sendo o tema.</p></div>
+</div>
+</div>
+<div class="scan"></div>
+<aside>O primeiro jogo da Kojima Productions independente, lançado em 8 de novembro de 2019 no PS4. Muita gente chamou de “simulador de entregador”, e ele chamou de um gênero novo, sobre conectar pessoas.</aside>
+</section>
+<section id="od" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:29%"></div></div></div>
+<p class="mfreq">XBOX</p>
+<div class="kbody kin">
+<h2 class="mt" style="--i:0">OD: <span class="g">terror com o Xbox</span></h2>
+<div class="items c3" style="--i:1">
+<div class="item"><p class="num">2022</p><p>Kojima anuncia a parceria com o Xbox.</p></div>
+<div class="item"><p class="num">2023</p><p>Revelado no The Game Awards, com Jordan Peele envolvido.</p></div>
+<div class="item"><p class="num">2026</p><p>A produção volta depois da pausa. Ainda sem data de lançamento.</p></div>
+</div>
+<p class="lead" style="--i:2">Uma antologia de terror, filmada como se fosse cinema.</p>
+</div>
+<div class="scan"></div>
+<aside>OD ficou parado durante a greve de atores de 2024 e voltou em junho de 2026. Guarde o Xbox na cabeça: ele volta no próximo slide.</aside>
+</section>
+<section id="physint" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:23%"></div></div></div>
+<p class="mfreq">PHYSINT</p>
+<div class="kbody kin">
+<h2 class="mt" style="--i:0">Physint e o segundo <span class="r">“divórcio”</span></h2>
+<div class="tline" style="--i:1">
+<div class="tnode"><p class="yr">JAN 2024</p><h3>PlayStation</h3><p>Anunciado como o jogo de espionagem dele com a Sony.</p></div>
+<div class="tnode bad"><p class="yr">JUN 2026</p><h3>A ligação</h3><p>A Sony avisa por vídeo que vai sair do projeto.</p></div>
+<div class="tnode"><p class="yr">SET 2026</p><h3>Xbox</h3><p>A notícia sai e, minutos depois, o Xbox assume o jogo.</p></div>
+<div class="tnode"><p class="yr">SET 2026</p><h3>O aceno</h3><p>Volta a circular a cena de um documentário de 2023: ele abre a persiana e acena para a sede da Sony, em frente ao estúdio.</p></div>
+</div>
+<p class="small" style="--i:2">Kojima diz que a Sony nunca explicou o motivo e que não está brigado com ela.</p>
+</div>
+<div class="scan"></div>
+<aside>A cena da janela é do documentário Hideo Kojima: Connecting Worlds (2023) e voltou a circular em setembro de 2026, quando a Sony saiu. Dias depois, a nova CEO do Xbox visitou o estúdio e posou com ele, com o prédio da Sony aparecendo pela janela. A Bloomberg falou em orçamento estourado; a Sony não confirmou.</aside>
+</section>
+<section id="spoiler" class="codec" lang="pt-BR" data-transition="fade" data-sound="alert">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:18%"></div></div></div>
+<p class="mfreq">ALERTA</p>
+<div class="alertrow">
+<p class="bang">!</p>
+<div class="col kin">
+<h2 class="stmt" style="--i:0;width:1000px">Alerta de <span class="r">spoiler</span></h2>
+<p class="lead" style="--i:1">A seguir: a árvore genealógica dos Snakes. Quem ainda vai jogar, feche os olhos.</p>
+</div>
+</div>
+<div class="scan"></div>
+<aside>O “!” vermelho aparece com o som de alerta, como quando um guarda descobre o Snake. Pausa dramática antes de avançar.</aside>
+</section>
+<section id="kubanacan" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:15%"></div></div></div>
+<p class="mfreq">PERGUNTA</p>
+<div class="kbody kin">
+<h2 class="stmt" style="--i:0;width:1600px">E se eu te dissesse que Metal Gear e <span class="g">Kubanacan</span>, a novela da Globo, têm algo em comum?</h2>
+</div>
+<div class="scan"></div>
+<aside>Faça a pergunta e espere a galera reagir. Quem lembra de Kubanacan já vai rir. Avance para o organograma.</aside>
+</section>
+<section id="snakes" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:12%"></div></div></div>
+<p class="mfreq">ÁRVORE GENEALÓGICA</p>
+<svg class="org" width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<g stroke="#6CF59A" stroke-width="3" fill="none">
+<path d="M1242 380V430M1242 530V560M822 560H1662M822 560V590M1102 560V590M1382 560V590M1662 560V590M1102 690V760"/>
+<path d="M1382 690V760" stroke-dasharray="10 8"/>
+<path d="M1532 810H1516" stroke="#F2B33D"/>
+</g>
+<polygon points="1514,802 1500,810 1514,818" fill="#F2B33D"/>
+<line x1="640" y1="280" x2="640" y2="900" stroke="#2E7A4C" stroke-width="2"/>
+<path d="M360 419V430M360 529V540M360 639V650M360 749V760" stroke="#A9CDB5" stroke-width="3" stroke-dasharray="6 6" fill="none"/>
+</svg>
+<h2 class="mt" style="position:absolute;left:128px;top:128px;width:1664px;">Quantos Snakes <span class="g">existem?</span></h2>
+<div class="node core" style="left:1092px;top:280px;width:300px;"><h3>Naked Snake</h3><p>MGS3 · 1964</p></div>
+<div class="node core" style="left:1092px;top:430px;width:300px;"><h3>Big Boss</h3><p>o Naked, já lenda</p></div>
+<div class="node" style="left:692px;top:590px;width:260px;"><h3>Venom</h3><p>MGSV · o fantasma</p></div>
+<div class="node" style="left:972px;top:590px;width:260px;"><h3>Solid</h3><p>clone · MGS1</p></div>
+<div class="node" style="left:1252px;top:590px;width:260px;"><h3>Liquid</h3><p>clone · MGS1</p></div>
+<div class="node" style="left:1532px;top:590px;width:260px;"><h3>Solidus</h3><p>clone · MGS2</p></div>
+<div class="node" style="left:972px;top:760px;width:260px;"><h3>Old Snake</h3><p>o Solid · MGS4</p></div>
+<div class="node" style="left:1252px;top:760px;width:260px;"><h3>Liquid Ocelot</h3><p>MGS4</p></div>
+<div class="node" style="left:1532px;top:760px;width:260px;"><h3>Ocelot</h3><p>Revolver · MGS1</p></div>
+<p class="olabel" style="left:128px;top:270px;width:464px;">EM KUBANACAN (2003)</p>
+<div class="node kub" style="left:128px;top:320px;"><h3>Esteban</h3><p>o amnésico que caiu do céu</p></div>
+<div class="node kub" style="left:128px;top:430px;"><h3>Dark Esteban</h3><p>a dupla personalidade</p></div>
+<div class="node kub" style="left:128px;top:540px;"><h3>Pink Esteban</h3><p>mais um Esteban na conta</p></div>
+<div class="node kub" style="left:128px;top:650px;"><h3>Adriano</h3><p>o sósia que vira presidente</p></div>
+<div class="node kub" style="left:128px;top:760px;"><h3>León</h3><p>na verdade, veio do futuro</p></div>
+<p class="small" style="position:absolute;left:128px;top:876px;width:464px;font-size:24px;">Todos com a cara do Marcos Pasquim.</p>
+<div class="scan"></div>
+<aside>O paralelo final: Kubanacan à esquerda, Metal Gear à direita. No Metal Gear: o Naked Snake do MGS3 vira o Big Boss. Do Big Boss saem os clones Solid, Liquid e Solidus, e o Venom Snake, o “fantasma” dele no MGSV. O Solid envelhece e vira o Old Snake. O Revolver Ocelot vira o Liquid Ocelot. Em Kubanacan, a novela da Globo, o Marcos Pasquim fazia o Esteban, o Dark Esteban, o Pink Esteban, o sósia Adriano e o León, que veio do futuro. E ainda existe um Esteban verdadeiro. Mesmo rosto, vários homens.</aside>
+</section>
+<section id="fim" class="codec" lang="pt-BR">
+<div class="mhud"><p class="lbl">LIFE</p><div class="bar"><div class="fill" style="width:0%"></div></div></div>
+<p class="mfreq">GAME OVER?</p>
+<div class="kbody kin">
+<p class="cont" style="--i:0">CONTINUE?</p>
+<div class="opts" style="--i:1"><p class="sel">&gt; PERGUNTAS</p><p>SAIR</p></div>
+<p class="small" style="--i:2">E os jogos de luta? Ficam pra próxima noite de slides. O Mantis deixou.</p>
+</div>
+<div class="scan"></div>
+<aside>Final. A barra de LIFE vazia é a piada de que o tempo acabou: game over. Abra pra perguntas. A última linha é o callback da abertura.</aside>
+</section>
+</div>
+<div id="bar" role="toolbar" aria-label="Controles da apresentação">
+<button class="ctl" id="btnSlides" type="button" aria-expanded="false" aria-controls="side">Mostrar slides · Tab</button>
+<div class="grp"><button class="ctl" id="btnRestart" type="button">Reiniciar · R</button><button class="ctl" id="btnFs" type="button">Tela cheia · F</button><button class="ctl" id="btnSound" type="button" aria-pressed="true">Som: on</button></div>
+</div>
+<nav id="side" aria-label="Slides"><header><span>SLIDES</span><button class="ctl" id="btnClose" type="button">Fechar</button></header><ol id="list"></ol></nav>
+<p id="hint">→ ou clique avança · ← volta · R reinicia · Tab slides · F tela cheia</p>
+<script>
+(() => {
+  const deck = [...document.querySelectorAll('#deck > section')];
+  const stage = document.getElementById('stage');
+  const hint = document.getElementById('hint');
+  let idx = 0, step = 0, groups = [], cur = null, typer = null, audio = null, noise = null, fsTried = false, soundT = null, autoT = null, introT = null, introAudio = null;
+  let sound = true; try { sound = localStorage.getItem('deck-sound') !== 'off'; } catch (e) {}
+  const bar = document.getElementById('bar'), side = document.getElementById('side'), list = document.getElementById('list'), vp = document.getElementById('viewport');
+  const btnSound = document.getElementById('btnSound'), btnSlides = document.getElementById('btnSlides');
+  const NAMES = { cover: 'Capa falsa', blackout: 'Tela preta', glitch: 'Estática', mantis: 'Psycho Mantis', codec: 'Codec', takeover: 'Terminal', fim: 'Continue?' };
+  function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `translate(-50%, -50%) scale(${s})`; }
+  addEventListener('resize', fit); fit();
+  function buildGroups(sec) {
+    const fr = [...sec.querySelectorAll('.fragment')];
+    const ex = fr.filter(f => f.dataset.fragmentIndex != null).map(f => +f.dataset.fragmentIndex);
+    let base = ex.length ? Math.max(...ex) + 1 : 0, n = 0; const map = new Map();
+    fr.forEach(f => { const k = f.dataset.fragmentIndex != null ? +f.dataset.fragmentIndex : base + (n++); if (!map.has(k)) map.set(k, []); map.get(k).push(f); });
+    return [...map.keys()].sort((a, b) => a - b).map(k => map.get(k));
+  }
+  function prepType(el) {
+    if (el.dataset.ready) return; const b = el.querySelector('b');
+    el._label = b ? b.outerHTML + ' ' : ''; const c = el.cloneNode(true); const cb = c.querySelector('b'); if (cb) cb.remove();
+    el._text = c.textContent.trim(); el.dataset.ready = '1';
+  }
+  let clickBuf = null;
+  function keyClick() {
+    if (!sound) return;
+    try {
+      const a = ctx();
+      if (!clickBuf) { const n = Math.floor(a.sampleRate * 0.02); clickBuf = a.createBuffer(1, n, a.sampleRate); const ch = clickBuf.getChannelData(0); for (let k = 0; k < n; k++) ch[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / n, 6); }
+      const src = a.createBufferSource(); src.buffer = clickBuf; src.playbackRate.value = 0.85 + Math.random() * 0.4;
+      const hp = a.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2200 + Math.random() * 1200; hp.Q.value = 1.2;
+      const g = a.createGain(); g.gain.value = 0.05 + Math.random() * 0.02;
+      src.connect(hp).connect(g).connect(a.destination); src.start();
+    } catch (e) {}
+  }
+  function typeEl(el, instant, done) {
+    prepType(el); clearInterval(typer); cur.removeAttribute('data-typing');
+    if (instant) { el.innerHTML = el._label + el._text; if (done) done(el); return; }
+    el.innerHTML = el._label + '<span class="tt"></span><span class="tcur"></span>';
+    const tt = el.querySelector('.tt'); let i = 0; cur.dataset.typing = '1';
+    typer = setInterval(() => { i++; tt.textContent = el._text.slice(0, i); if (i % 2 === 0 && el._text[i - 1] !== ' ') keyClick(); if (i >= el._text.length) { clearInterval(typer); cur.removeAttribute('data-typing'); if (done) done(el); } }, 32);
+  }
+  function showStep(n, instant, done) {
+    clearInterval(typer); clearTimeout(autoT); cur.removeAttribute('data-typing');
+    groups.forEach((g, i) => g.forEach(f => { f.classList.toggle('visible', i < n); f.classList.toggle('current-fragment', i === n - 1); }));
+    const g = groups[n - 1]; if (!g) { cur.removeAttribute('data-talk'); return; }
+    g.forEach(f => { if (f.dataset.speaker) cur.dataset.talk = f.dataset.speaker; if (f.classList.contains('type')) typeEl(f, instant, done); });
+  }
+  function ctx() { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); return audio; }
+  function startStatic() {
+    try {
+      const a = ctx(), len = a.sampleRate * 2, buf = a.createBuffer(1, len, a.sampleRate), ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (Math.random() < 0.003 ? 1 : 0.55);
+      const src = a.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.45;
+      const g = a.createGain(); g.gain.setValueAtTime(0, a.currentTime); g.gain.linearRampToValueAtTime(sound ? 0.2 : 0, a.currentTime + 0.05);
+      src.connect(bp).connect(g).connect(a.destination); src.start(); noise = { src, g }; if (!sound) g.gain.value = 0;
+    } catch (e) {}
+  }
+  const alertAudio = new Audio('assets/alert.mp3'); alertAudio.preload = 'auto'; let alertOk = true;
+  alertAudio.addEventListener('error', () => { alertOk = false; });
+  function playAlert() {
+    if (!sound) return;
+    if (alertOk) { try { alertAudio.currentTime = 0; alertAudio.volume = 0.9; const p = alertAudio.play(); if (p) p.catch(() => {}); return; } catch (e) {} }
+    try {
+      const a = ctx(), t = a.currentTime + 0.03, out = a.createGain(); out.gain.value = 0.32;
+      const d = a.createDelay(); d.delayTime.value = 0.13; const fb = a.createGain(); fb.gain.value = 0.32;
+      out.connect(a.destination); out.connect(d); d.connect(fb).connect(d); d.connect(a.destination);
+      [[880, 0], [1318.5, 0.085]].forEach(([fq, dt]) => {
+        const o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.setValueAtTime(fq, t + dt);
+        g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(1, t + dt + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.65);
+        o.connect(g).connect(out); o.start(t + dt); o.stop(t + dt + 0.7);
+      });
+    } catch (e) {}
+  }
+  function stopMedia() {
+    try { alertAudio.pause(); } catch (e) {}
+    clearTimeout(introT); if (introAudio) { try { introAudio.pause(); } catch (e) {} introAudio = null; }
+    clearInterval(typer); clearTimeout(soundT); clearTimeout(autoT);
+    if (noise && audio) { const { src, g } = noise, t = audio.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.12); src.stop(t + 0.15); noise = null; }
+    stage.querySelectorAll('video').forEach(v => v.pause());
+  }
+  function startNoise(cv) {
+    const c = cv.getContext('2d'), w = cv.width, h = cv.height, img = c.createImageData(w, h), d = img.data; let last = 0;
+    function frame(t) {
+      if (!stage.contains(cv)) return;
+      if (t - last > 45) { last = t; const gr = cv.dataset.tint === 'green'; for (let k = 0; k < d.length; k += 4) { const v = (Math.random() * 235 + 10) | 0; if (gr) { d[k] = v * 0.22; d[k + 1] = v * 0.95; d[k + 2] = v * 0.55; } else { d[k] = d[k + 1] = d[k + 2] = v; } d[k + 3] = 255; } c.putImageData(img, 0, 0); }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  function fitFrames(sec) {
+    sec.querySelectorAll('.bossimg').forEach(img => {
+      const body = sec.querySelector('.kbody'); if (!body) return;
+      const kids = [...body.children]; if (!kids.length) return;
+      let top = Infinity, bot = -Infinity;
+      kids.forEach(k => { top = Math.min(top, k.offsetTop); bot = Math.max(bot, k.offsetTop + k.offsetHeight); });
+      if (isFinite(top) && bot > top) { img.style.top = top + 'px'; img.style.height = (bot - top) + 'px'; }
+    });
+  }
+  function render(i, steps = 0) {
+    stopMedia(); idx = i; stage.innerHTML = ''; cur = deck[i].cloneNode(true); stage.appendChild(cur);
+    cur.querySelectorAll('img[data-video]').forEach(img => {
+      const v = document.createElement('video'); v.className = img.className; if (img.getAttribute('style')) v.setAttribute('style', img.getAttribute('style'));
+      v.src = img.dataset.video; if (img.getAttribute('src')) v.poster = img.getAttribute('src');
+      v.playsInline = true; v.preload = 'auto'; v.dataset.sound = img.dataset.videoSound === 'on' ? '1' : ''; v.muted = !(sound && v.dataset.sound); v.loop = img.dataset.videoLoop !== 'off';
+      v.setAttribute('aria-label', img.alt || ''); img.replaceWith(v);
+      if (cur.dataset.autoadvance === 'video') v.addEventListener('ended', () => { if (stage.contains(v)) next(); });
+      const p = v.play(); if (p) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
+    });
+    cur.querySelectorAll('canvas.noise').forEach(startNoise);
+    if (cur.dataset.intro && !steps) {
+      cur.classList.add('incoming');
+      if (sound) { try { introAudio = new Audio(cur.dataset.intro); introAudio.volume = 0.9; const pa = introAudio.play(); if (pa) pa.catch(() => {}); } catch (e) {} }
+      introT = setTimeout(endIntro, parseInt(cur.dataset.introMs || '3000', 10));
+    } else if (cur.dataset.auto === 'seq' && !steps) autoT = setTimeout(autoNext, 1200);
+    fitFrames(cur); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (cur) fitFrames(cur); });
+    groups = buildGroups(cur); step = Math.min(steps, groups.length); if (step) showStep(step, true);
+    if (cur.dataset.sound === 'alert') soundT = setTimeout(playAlert, 120);
+    if (cur.dataset.sound === 'static') { const dl = parseFloat(cur.dataset.soundDelay || '0'); if (dl > 0) soundT = setTimeout(startStatic, dl * 1000); else startStatic(); }
+    try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) {}
+    list.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-current', k === i ? 'true' : 'false'));
+    const locked = i < 2; btnSlides.hidden = locked; if (locked) closeSide();
+  }
+  function setSound(on) {
+    sound = on; try { localStorage.setItem('deck-sound', on ? 'on' : 'off'); } catch (e) {}
+    btnSound.setAttribute('aria-pressed', on ? 'true' : 'false'); btnSound.textContent = on ? 'Som: on' : 'Som: off';
+    stage.querySelectorAll('video').forEach(v => { v.muted = !(on && v.dataset.sound); });
+    if (noise && audio) noise.g.gain.setTargetAtTime(on ? 0.2 : 0, audio.currentTime, 0.03);
+  }
+  function label(sec) {
+    if (NAMES[sec.id]) return NAMES[sec.id];
+    const h = sec.querySelector('h1, h2, .stmt, .mt'); return h ? h.textContent.replace(/\s+/g, ' ').trim() : sec.id;
+  }
+  function buildList() {
+    if (list.childElementCount) return;
+    deck.forEach((sec, k) => {
+      const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button';
+      const th = document.createElement('span'); th.className = 'thumb'; const c = sec.cloneNode(true); c.removeAttribute('id'); th.appendChild(c);
+      const n = document.createElement('span'); n.className = 'num'; n.textContent = String(k + 1).padStart(2, '0');
+      const t = document.createElement('span'); t.textContent = label(sec);
+      b.append(th, n, t); b.addEventListener('click', e => { e.stopPropagation(); closeSide(); render(k, 0); });
+      li.appendChild(b); list.appendChild(li);
+    });
+    list.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-current', k === idx ? 'true' : 'false'));
+  }
+  function openSide() { buildList(); side.classList.add('open'); btnSlides.setAttribute('aria-expanded', 'true'); btnSlides.textContent = 'Ocultar slides · Tab'; const c = list.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'center' }); }
+  function closeSide() { side.classList.remove('open'); btnSlides.setAttribute('aria-expanded', 'false'); btnSlides.textContent = 'Mostrar slides · Tab'; }
+  function autoFs() { if (fsTried) return; fsTried = true; try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} }
+  let idleT = null;
+  function wake() { bar.classList.remove('idle'); vp.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (!side.classList.contains('open') && !bar.matches(':hover')) { bar.classList.add('idle'); vp.classList.add('idle'); } }, 2500); }
+  addEventListener('mousemove', wake); wake();
+  btnSlides.addEventListener('click', e => { e.stopPropagation(); side.classList.contains('open') ? closeSide() : openSide(); });
+  document.getElementById('btnClose').addEventListener('click', e => { e.stopPropagation(); closeSide(); });
+  btnSound.addEventListener('click', e => { e.stopPropagation(); setSound(!sound); });
+  document.getElementById('btnRestart').addEventListener('click', e => { e.stopPropagation(); closeSide(); render(0); });
+  document.getElementById('btnFs').addEventListener('click', e => { e.stopPropagation(); fsTried = true; toggleFs(); });
+  bar.addEventListener('click', e => e.stopPropagation()); side.addEventListener('click', e => e.stopPropagation());
+  setSound(sound);
+  function endIntro() {
+    clearTimeout(introT); if (!cur || !cur.classList.contains('incoming')) return;
+    if (introAudio) { try { introAudio.pause(); } catch (e) {} introAudio = null; }
+    cur.classList.remove('incoming'); cur.classList.add('tuning'); startStatic();
+    introT = setTimeout(() => {
+      if (!cur) return; cur.classList.remove('tuning');
+      if (noise && audio) { const { src, g } = noise, t = audio.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.08); src.stop(t + 0.1); noise = null; }
+      if (cur.dataset.auto === 'seq') autoT = setTimeout(autoNext, 600);
+    }, 700);
+  }
+  function autoNext() {
+    if (!cur || cur.dataset.auto !== 'seq' || step >= groups.length) return;
+    step++; showStep(step, false, el => { autoT = setTimeout(autoNext, 1400 + (el._text || '').length * 22); });
+  }
+  function next() { hint.classList.add('off'); if (cur && cur.classList.contains('incoming')) { endIntro(); return; } if (step < groups.length) { if (cur.dataset.auto === 'seq') { clearTimeout(autoT); autoNext(); return; } step++; showStep(step, false); } else if (idx < deck.length - 1) render(idx + 1, 0); }
+  function prev() { hint.classList.add('off'); if (step > 0) { step--; showStep(step, true); } else if (idx > 0) render(idx - 1, Infinity); }
+  function toggleFs() { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {} }
+  addEventListener('keydown', e => {
+    if (e.key === 'Tab') { e.preventDefault(); if (idx < 2) return; side.classList.contains('open') ? closeSide() : openSide(); return; }
+    if (e.key === 'Escape' && side.classList.contains('open')) { closeSide(); return; }
+    if (e.target.closest && e.target.closest('#bar, #side') && (e.key === ' ' || e.key === 'Enter')) return;
+    if (['ArrowRight', 'PageDown', ' ', 'ArrowDown'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace', 'ArrowUp'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); fsTried = true; toggleFs(); }
+    else if (e.key === 'r' || e.key === 'R') { closeSide(); render(0); }
+    else if (e.key === 'Home') render(0); else if (e.key === 'End') render(deck.length - 1);
+  });
+  vp.addEventListener('click', () => next());
+  addEventListener('contextmenu', e => { e.preventDefault(); prev(); });
+  setTimeout(() => hint.classList.add('off'), 6000);
+  const h = parseInt(location.hash.slice(1), 10); render(h > 1 && h <= deck.length ? h - 1 : 0);
+})();
+</script>
+</body>
+</html>
