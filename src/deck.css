@@ -190,10 +190,10 @@ section { padding: 128px; box-sizing: border-box; }
 .cap.c4 { opacity: 1; }
 @keyframes capw { 0% { opacity: 0; } 3% { opacity: 1; } 97% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes caph { from { opacity: 0; } to { opacity: 1; } }
-.cap.c1 { animation: capw 6s linear 0.3s both; }
-.cap.c2 { animation: capw 6s linear 6.3s both; }
-.cap.c3 { animation: capw 6s linear 12.3s both; }
-.cap.c4 { animation: caph 0.3s linear 18.3s both; }
+.cap.c1 { animation: capw 10.17s linear 0.10s both; }
+.cap.c2 { animation: capw 10.52s linear 10.27s both; }
+.cap.c3 { animation: capw 9.36s linear 20.79s both; }
+.cap.c4 { animation: caph 0.3s linear 30.15s both; }
 
 /* LOADING bloco a bloco */
 .track.blocks { display: flex; gap: 4px; padding: 4px; box-sizing: border-box; background: var(--cg-deep); }
@@ -245,8 +245,8 @@ section[data-talk="l"][data-typing] .portrait-img.pl, section[data-talk="r"][dat
 .items.tight { gap: 24px; }
 .items.tight .item { padding: 22px 24px; }
 .items.tight .item p { font-size: 27px; }
-.subline.s1 { animation: capw 5s linear 6s both; }
-.subline.s2 { animation: caph 0.4s linear 11s both; }
+.subline.s1 { animation: capw 8.21s linear 5.90s both; }
+.subline.s2 { animation: caph 0.4s linear 14.11s both; }
 .line, .subline { background: rgba(0,0,0,0.4); }
 /* fundo da legenda colado ao texto, linha a linha */
 .line, .subline { background: none; padding: 0; width: 1800px; max-width: none; line-height: 1.9; }
@@ -273,5 +273,5 @@ section.tuning .portrait-img { opacity: 0 !important; }
 /* slide 2: 5 s de tela preta, HIDEO junto com a estática */
 .stw { animation: cut 0.02s linear 5s both; }
 .void .osd { animation: osdIn 0.02s linear 5s both; }
-.subline.s1 { animation: capw 5s linear 6s both; }
-.subline.s2 { animation: caph 0.4s linear 11s both; }
+.subline.s1 { animation: capw 8.21s linear 5.90s both; }
+.subline.s2 { animation: caph 0.4s linear 14.11s both; }

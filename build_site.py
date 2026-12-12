@@ -54,7 +54,7 @@ engine_js = r'''
   const deck = [...document.querySelectorAll('#deck > section')];
   const stage = document.getElementById('stage');
   const hint = document.getElementById('hint');
-  let idx = 0, step = 0, groups = [], cur = null, typer = null, audio = null, noise = null, fsTried = false, soundT = null, autoT = null, introT = null, introAudio = null;
+  let idx = 0, step = 0, groups = [], cur = null, typer = null, audio = null, noise = null, fsTried = false, soundT = null, autoT = null, introT = null, introAudio = null, voiceAudio = null, advT = null;
   let sound = true; try { sound = localStorage.getItem('deck-sound') !== 'off'; } catch (e) {}
   const bar = document.getElementById('bar'), side = document.getElementById('side'), list = document.getElementById('list'), vp = document.getElementById('viewport');
   const btnSound = document.getElementById('btnSound'), btnSlides = document.getElementById('btnSlides');
@@ -81,7 +81,7 @@ engine_js = r'''
       if (!clickBuf) { const n = Math.floor(a.sampleRate * 0.02); clickBuf = a.createBuffer(1, n, a.sampleRate); const ch = clickBuf.getChannelData(0); for (let k = 0; k < n; k++) ch[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / n, 6); }
       const src = a.createBufferSource(); src.buffer = clickBuf; src.playbackRate.value = 0.85 + Math.random() * 0.4;
       const hp = a.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2200 + Math.random() * 1200; hp.Q.value = 1.2;
-      const g = a.createGain(); g.gain.value = 0.05 + Math.random() * 0.02;
+      const g = a.createGain(); g.gain.value = (0.05 + Math.random() * 0.02) * parseFloat((cur && cur.dataset.clickGain) || '1');
       src.connect(hp).connect(g).connect(a.destination); src.start();
     } catch (e) {}
   }
@@ -105,8 +105,9 @@ engine_js = r'''
       for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (Math.random() < 0.003 ? 1 : 0.55);
       const src = a.createBufferSource(); src.buffer = buf; src.loop = true;
       const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.45;
-      const g = a.createGain(); g.gain.setValueAtTime(0, a.currentTime); g.gain.linearRampToValueAtTime(sound ? 0.2 : 0, a.currentTime + 0.05);
+      const g = a.createGain(); g.gain.setValueAtTime(0, a.currentTime); const sg = parseFloat((cur && cur.dataset.staticGain) || '0.2'); g.gain.linearRampToValueAtTime(sound ? sg : 0, a.currentTime + 0.05);
       src.connect(bp).connect(g).connect(a.destination); src.start(); noise = { src, g }; if (!sound) g.gain.value = 0;
+      const dk = cur && cur.dataset.staticDuck; if (dk) { const at = parseFloat(cur.dataset.duckAt || '0'); noise.duckT = setTimeout(() => { if (!noise || noise.src !== src) return; noise.ducked = true; if (sound) g.gain.setTargetAtTime(parseFloat(dk), a.currentTime, 0.12); }, at * 1000); }
     } catch (e) {}
   }
   const alertAudio = new Audio('assets/alert.mp3'); alertAudio.preload = 'auto'; let alertOk = true;
@@ -126,7 +127,9 @@ engine_js = r'''
     } catch (e) {}
   }
   function stopMedia() {
+    clearTimeout(advT);
     try { alertAudio.pause(); } catch (e) {}
+    if (voiceAudio) { try { voiceAudio.pause(); } catch (e) {} voiceAudio = null; }
     clearTimeout(introT); if (introAudio) { try { introAudio.pause(); } catch (e) {} introAudio = null; }
     clearInterval(typer); clearTimeout(soundT); clearTimeout(autoT);
     if (noise && audio) { const { src, g } = noise, t = audio.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.12); src.stop(t + 0.15); noise = null; }
@@ -168,6 +171,8 @@ engine_js = r'''
     } else if (cur.dataset.auto === 'seq' && !steps) autoT = setTimeout(autoNext, 1200);
     fitFrames(cur); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (cur) fitFrames(cur); });
     groups = buildGroups(cur); step = Math.min(steps, groups.length); if (step) showStep(step, true);
+    if (cur.dataset.voice && !steps) { try { voiceAudio = new Audio(cur.dataset.voice); voiceAudio.muted = !sound; const pv = voiceAudio.play(); if (pv) pv.catch(() => {}); } catch (e) {} }
+    if (cur.dataset.advanceMs && !steps) { const me = cur; advT = setTimeout(() => { if (cur === me) next(); }, parseInt(cur.dataset.advanceMs, 10)); }
     if (cur.dataset.sound === 'alert') soundT = setTimeout(playAlert, 120);
     if (cur.dataset.sound === 'static') { const dl = parseFloat(cur.dataset.soundDelay || '0'); if (dl > 0) soundT = setTimeout(startStatic, dl * 1000); else startStatic(); }
     try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) {}
@@ -178,7 +183,8 @@ engine_js = r'''
     sound = on; try { localStorage.setItem('deck-sound', on ? 'on' : 'off'); } catch (e) {}
     btnSound.setAttribute('aria-pressed', on ? 'true' : 'false'); btnSound.textContent = on ? 'Som: on' : 'Som: off';
     stage.querySelectorAll('video').forEach(v => { v.muted = !(on && v.dataset.sound); });
-    if (noise && audio) noise.g.gain.setTargetAtTime(on ? 0.2 : 0, audio.currentTime, 0.03);
+    if (noise && audio) noise.g.gain.setTargetAtTime(on ? parseFloat((cur && (noise.ducked ? cur.dataset.staticDuck : cur.dataset.staticGain)) || '0.2') : 0, audio.currentTime, 0.03);
+    if (voiceAudio) voiceAudio.muted = !on;
   }
   function label(sec) {
     if (NAMES[sec.id]) return NAMES[sec.id];
